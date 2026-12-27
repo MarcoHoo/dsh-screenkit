@@ -14,6 +14,7 @@ namespace DshScreenKit
         private readonly Func<bool> _screenshotActive;
         private readonly Func<bool> _screenshotPinShortcut;
         internal readonly HotkeyBinding PinShortcut;
+        internal readonly HotkeyBinding PreviewShortcut;
         internal readonly HotkeyBinding ClickThroughShortcut;
         private readonly List<PinWindow> _pins = new List<PinWindow>();
         private bool _configInitialized;
@@ -40,6 +41,7 @@ namespace DshScreenKit
             _screenshotActive = screenshotActive;
             _screenshotPinShortcut = screenshotPinShortcut;
             PinShortcut = new HotkeyBinding("pinHotkey", c => c.PinHotkey, OnPinHotkey);
+            PreviewShortcut = new HotkeyBinding("pinPreviewHotkey", c => c.PinPreviewHotkey, OnPreviewHotkey);
             ClickThroughShortcut = new HotkeyBinding("pinClickThroughHotkey", c => c.PinClickThroughHotkey, ToggleClickThroughAtCursor);
         }
 
@@ -60,11 +62,15 @@ namespace DshScreenKit
                 if (_disposed) return;
                 bool initial = !_configInitialized || previous == null;
                 _configInitialized = true;
+                bool folderChanged = initial || previous.PinSaveDir != _cfg.PinSaveDir;
+                bool historyChanged = folderChanged || previous.PinHistoryRetention != _cfg.PinHistoryRetention;
+                if (historyChanged || previous.PinPreviewHotkey != _cfg.PinPreviewHotkey) ClosePreview();
+                if (folderChanged && !initial) RememberPreview(null);
+                if (_preview != null) _preview.Configure(_cfg);
                 if (!_cfg.ScreenshotEnabled) CloseAllPins();
                 else if (previous != null && previous.UiLanguage != _cfg.UiLanguage)
                     foreach (PinWindow pin in _pins) pin.RefreshLanguage();
-                if (initial || previous.PinSaveDir != _cfg.PinSaveDir || previous.PinHistoryRetention != _cfg.PinHistoryRetention)
-                    MaintainHistory(null, EventArgs.Empty);
+                if (historyChanged) MaintainHistory(null, EventArgs.Empty);
             }
             catch (Exception ex) { Log.Exception("pin apply config", ex); }
         }
@@ -74,6 +80,7 @@ namespace DshScreenKit
             try
             {
                 if (_disposed || !_cfg.ScreenshotEnabled) return;
+                ClosePreview();
                 if (_screenshotActive != null && _screenshotActive())
                 {
                     // While the screenshot overlay is open, the pin hotkey means
@@ -136,15 +143,16 @@ namespace DshScreenKit
             return null;
         }
 
+        private void PinLimitReached()
+        {
+            _lastAction = "pin-limit"; _lastError = "max-pins";
+            if (_notify != null) _notify("DSH " + UiText.T("pinImage"), UiText.T("tooManyImages") + " (" + MaxPins + ")");
+        }
+
         public bool PinFromClipboard()
         {
             if (_disposed) return false;
-            if (_pins.Count >= MaxPins)
-            {
-                _lastAction = "pin-limit"; _lastError = "max-pins";
-                if (_notify != null) _notify("DSH " + UiText.T("pinImage"), UiText.T("tooManyImages") + " (" + MaxPins + ")");
-                return false;
-            }
+            if (_pins.Count >= MaxPins) { PinLimitReached(); return false; }
             BitmapSource img = GetClipboardImage();
             if (img == null)
             {
@@ -179,32 +187,39 @@ namespace DshScreenKit
             return PinBitmap(img, position.X, position.Y, sc, "clipboard");
         }
 
-        public PinWindow PinBitmap(BitmapSource image, int leftPx, int topPx, double scale, string source)
+        public PinWindow PinBitmap(BitmapSource image, int leftPx, int topPx, double scale, string source,
+            PinPreviewTransition transition = null)
         {
             if (_disposed || image == null || image.PixelWidth < 1 || image.PixelHeight < 1) return null;
-            if (_pins.Count >= MaxPins)
-            {
-                _lastAction = "pin-limit"; _lastError = "max-pins";
-                if (_notify != null) _notify("DSH " + UiText.T("pinImage"), UiText.T("tooManyImages") + " (" + MaxPins + ")");
-                return null;
-            }
+            if (_pins.Count >= MaxPins) { PinLimitReached(); return null; }
+            PinWindow pin = null;
             try
             {
-                if (_allHidden)
-                {
-                    _allHidden = false;
-                    for (int i = 0; i < _pins.Count; i++) _pins[i].ShowAgain();
-                }
-                PinWindow pin = new PinWindow(this, _nextId++, image, leftPx, topPx, scale, source);
+                ShowHiddenPins(null);
+                pin = new PinWindow(this, _nextId++, image, leftPx, topPx, scale, source);
                 _pins.Add(pin);
                 SelectPin(pin);
-                pin.Show();
+                pin.ShowPin(transition);
                 try { pin.Activate(); } catch { }
                 Log.Info("pin: created id=" + pin.Id + " source=" + (source ?? "") + " left=" + leftPx + " top=" + topPx + " size=" + pin.WidthPx + "x" + pin.HeightPx);
                 return pin;
             }
             catch (Exception ex)
             {
+                if (pin != null)
+                {
+                    // A creation failure is the only single-window close that
+                    // must not create a new history entry.
+                    bool previous = _suppressHistory;
+                    _suppressHistory = true;
+                    try { ClosePin(pin); }
+                    finally
+                    {
+                        _suppressHistory = previous;
+                        _pins.Remove(pin);
+                        if (_selectedPin == pin) _selectedPin = null;
+                    }
+                }
                 _lastAction = "pin-failed"; _lastError = ex.GetType().Name;
                 Log.Exception("pin create", ex);
                 return null;
@@ -229,6 +244,7 @@ namespace DshScreenKit
 
         public void CloseAllPins()
         {
+            ClosePreview();
             PinWindow[] copy = _pins.ToArray();
             _allHidden = false;
             _selectedPin = null;
@@ -249,6 +265,14 @@ namespace DshScreenKit
         // ------------------------------------------------------------------
         // hide all / click-through recovery
         // ------------------------------------------------------------------
+        private void ShowHiddenPins(PinWindow replacing)
+        {
+            if (!_allHidden) return;
+            _allHidden = false;
+            foreach (var pin in _pins)
+                if (pin != replacing) pin.ShowAgain();
+        }
+
         public void ToggleHideAllPins()
         {
             if (_pins.Count == 0) return;

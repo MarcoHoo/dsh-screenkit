@@ -86,9 +86,10 @@ namespace DshScreenKit
                 {
                     if (_tray != null) _tray.ShowBalloon(title, text);
                 }, delegate { return _screenshot != null && _screenshot.IsActive; }, delegate { return _screenshot != null && _screenshot.TryPinFromShortcut(); });
+                _pins.PreviewPositionFile = Path.Combine(Log.DataDirectory, "pin-preview.position");
                 _screenshot.Pins = _pins;
                 _hotkeys = new HotkeyManager(_controller.Shortcut, _screenshot.Shortcut,
-                    _screenshot.RecordingShortcut, _pins.PinShortcut, _pins.ClickThroughShortcut);
+                    _screenshot.RecordingShortcut, _pins.PinShortcut, _pins.ClickThroughShortcut, _pins.PreviewShortcut);
                 _hotkeys.Capture = CaptureOwnHotkey;
                 _hotkeys.FallbackPath = Path.Combine(Log.DataDirectory, "hotkey-fallbacks.json");
                 _tray = new TrayService(
@@ -114,6 +115,7 @@ namespace DshScreenKit
                     };
                 _controller.OutsideMouseDown = delegate { if (_tray != null) _tray.CloseMenu(); if (_pins != null) _pins.ClearPinSelection(); };
                 _controller.MouseDownObserver = delegate(int mx, int my) { if (_pins != null) _pins.HandlePinMouseDown(mx, my); };
+                _controller.QueuePreviewWheel = _pins.QueuePreviewWheel;
                 _controller.TrayMenuOpenProvider = delegate { return _tray != null && _tray.MenuHwnd != IntPtr.Zero; };
                 _controller.TrayMenuHwndProvider = delegate { return _tray != null ? _tray.MenuHwnd : IntPtr.Zero; };
                 HookSystemTheme();

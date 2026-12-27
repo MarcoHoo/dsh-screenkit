@@ -34,11 +34,16 @@ export function useHotkeys(settings, visible) {
           return
         }
         const items = Object.fromEntries(data.items.map(item => [item.field, item]))
-        if (!HOTKEY_FIELDS.every(k => items[k]?.configured === settings[k].trim().slice(0, HOTKEY_MAX_LENGTH) &&
+        // The host validates complete snapshots. Retry replies omit the
+        // bridge metadata, so identify older helpers by their field set.
+        const legacy = !items.pinPreviewHotkey
+        if (!HOTKEY_FIELDS.every(k => (legacy && k === 'pinPreviewHotkey') ||
+            items[k]?.configured === settings[k].trim().slice(0, HOTKEY_MAX_LENGTH) &&
             (items[k].status === 'disabled') === !hotkeyEnabled(settings, k))) throw new Error('Waiting for current config')
+        if (legacy) items.pinPreviewHotkey = { status: 'offline' }
         missed = 0
-        setState(previous => ({ signature, items, update: field ? previous?.update :
-          data.bridge?.protocol !== PROTOCOL || data.bridge?.version !== version || data.bridge?.update }))
+        setState(previous => ({ signature, items, update: legacy || (field ? previous?.update :
+          data.bridge?.protocol !== PROTOCOL || data.bridge?.version !== version || data.bridge?.update) }))
       } catch {
         if (disposed || current !== controller) return
         if (++missed >= 3 || field) setState({ signature, items: null })

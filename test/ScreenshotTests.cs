@@ -56,6 +56,7 @@ namespace DshScreenKit
                 if (Environment.GetEnvironmentVariable("DSH_TEST_PIN_UI") == "1")
                 {
                     TestPinRecallWindows();
+                    PinPreviewTests.RunDesktop();
                     app.Shutdown();
                     return 0;
                 }
@@ -744,10 +745,12 @@ namespace DshScreenKit
                     string path = manager.SaveScreenshotHistory(PinManager.MakeDevPattern(560, 160), "test").GetAwaiter().GetResult();
                     Require(File.Exists(path), "synthetic pin history");
                     manager.RestoreNextPin(new Native.POINT(x + 300, y + 170), work);
-                    PumpFor(70);
+                    PinHistoryTests.PumpUntil(() => manager.Count == 1);
                     var pin = manager.PinByIndex(0);
                     Require(pin != null && pin.LeftPx == x + 20 && pin.TopPx == y + 90 &&
-                        pin.ScaleFactor == 1 && pin.WidthPx == 560 && pin.HeightPx == 160, "disk pin at 100%");
+                        pin.ScaleFactor == 1 && pin.WidthPx == 560 && pin.HeightPx == 160, "disk pin at 100%, expected " +
+                        (x + 20) + "," + (y + 90) + ", got " + (pin == null ? "none" : pin.LeftPx + "," + pin.TopPx +
+                        " " + pin.WidthPx + "x" + pin.HeightPx + " " + pin.ScaleFactor));
                     foreach (int delta in new[] { 12000, -12000 })
                     {
                         pin.RestoreOpacity(0.65);
@@ -758,7 +761,7 @@ namespace DshScreenKit
                         bool right = delta > 0;
                         var point = right ? new Native.POINT(x + 599, y + 399) : new Native.POINT(x, y);
                         manager.RestoreNextPin(point, work);
-                        PumpFor(70);
+                        PinHistoryTests.PumpUntil(() => manager.Count == 1);
                         pin = manager.PinByIndex(0);
                         Require(pin != null && pin.HistoryFilePath == path && pin.PinOpacity == 0.65 &&
                             pin.ScaleFactor == 1 && pin.WidthPx == 560 && pin.HeightPx == 160, "cached pin at 100%");

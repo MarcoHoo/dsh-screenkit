@@ -73,6 +73,14 @@ test('drafts preserve text, long recording paths and whitespace without exportin
   for (const [key, spec] of Object.entries(SETTINGS)) {
     if (!spec.maxLength) continue
     const long = 'x'.repeat(spec.maxLength + 1)
+    if (key === 'pinPreviewCurves') {
+      // A partial curve cannot be applied as a truncated text field.
+      assert.equal(normalizeConfig({ [key]: long })[key], spec.default)
+      const limit = Array(2).fill(Array(4).fill('0.123456').join(',')).join('|')
+      assert.equal(limit.length, spec.maxLength)
+      assert.equal(normalizeConfig({ [key]: limit })[key], limit)
+      continue
+    }
     assert.equal(normalizeConfig({ [key]: long })[key].length, spec.maxLength, key)
   }
 })

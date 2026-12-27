@@ -20,6 +20,7 @@ namespace DshScreenKit
         internal Action<string> AppPaused { get { return _coordinator.AppPaused; } set { _coordinator.AppPaused = value; } }
         public Action OutsideMouseDown { set { _input.OutsideMouseDown = value; } }
         public Action<int, int> MouseDownObserver { set { _input.MouseDownObserver = value; } }
+        internal Func<Native.POINT, int, bool> QueuePreviewWheel { set { _input.QueuePreviewWheel = value; } }
         public Func<IntPtr> TrayMenuHwndProvider { set { _windows.TrayMenuHwndProvider = value; } }
         public Func<bool> TrayMenuOpenProvider;
         public HelperConfig Config { get { return _cfg; } }

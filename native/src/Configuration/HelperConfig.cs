@@ -51,6 +51,12 @@ namespace DshScreenKit
             if (value != null) field = value;
         }
 
+        private static void ReadPinPreviewCurves(Dictionary<string, object> cfg, string key, ref string field)
+        {
+            string value = Text(cfg, key);
+            if (value != null && value != field && PinPreviewTiming.Parse(value) != null) field = value.Trim();
+        }
+
         private static void ReadTargetLanguage(Dictionary<string, object> cfg, string key, ref string field)
         {
             string value = Text(cfg, key);
@@ -66,6 +72,8 @@ namespace DshScreenKit
                 + " pinSaveDir='" + PinSaveDir + "'"
                 + " recordingHotkey='" + RecordingHotkey + "'"
                 + " pinHotkey='" + PinHotkey + "' pinClickThroughHotkey='" + PinClickThroughHotkey + "'"
+                + " pinPreviewHotkey='" + PinPreviewHotkey + "'"
+                + " pinPreviewInfo='" + PinPreviewInfo + "'"
                 + " pinHistoryRetention='" + PinHistoryRetention + "'";
         }
     }

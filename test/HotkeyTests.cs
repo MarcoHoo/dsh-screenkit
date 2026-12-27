@@ -116,7 +116,7 @@ namespace DshScreenKit
         {
             var cfg = new HelperConfig {
                 Hotkey = Prefix + 13, ScreenshotHotkey = Prefix + 14, RecordingHotkey = Prefix + 15,
-                PinHotkey = Prefix + 16, PinClickThroughHotkey = Prefix + 17
+                PinHotkey = Prefix + 16, PinClickThroughHotkey = Prefix + 17, PinPreviewHotkey = Prefix + 18
             };
             int pressed = 0;
             var selection = new HotkeyBinding("hotkey", c => c.Hotkey, delegate { pressed = 1; });
@@ -124,12 +124,21 @@ namespace DshScreenKit
             var record = new HotkeyBinding("recordingHotkey", c => c.RecordingHotkey, delegate { pressed = 3; });
             var pin = new HotkeyBinding("pinHotkey", c => c.PinHotkey, delegate { pressed = 4; });
             var through = new HotkeyBinding("pinClickThroughHotkey", c => c.PinClickThroughHotkey, delegate { pressed = 5; });
-            using (var manager = new HotkeyManager(selection, shot, record, pin, through))
+            var preview = new HotkeyBinding("pinPreviewHotkey", c => c.PinPreviewHotkey, delegate { pressed = 6; });
+            using (var manager = new HotkeyManager(selection, shot, record, pin, through, preview))
             {
                 Require(manager.Apply(cfg, false), "initial registration");
-                Require(manager.Entries.All(k => k.IsRegistered && k.Status == "registered"), "all five registered");
+                Require(manager.Entries.All(k => k.IsRegistered && k.Status == "registered"), "all six registered");
                 var ids = Get<Dictionary<uint, int>>(manager, "_registrations");
                 var hwnd = Get<HwndSource>(manager, "_source").Handle;
+                SendMessage(hwnd, Native.WM_HOTKEY, new IntPtr(ids[preview.Active]), new IntPtr(preview.Active));
+                Require(pressed == 6, "preview hotkey dispatches independently of pin");
+                cfg.PinPreviewHotkey = cfg.PinHotkey;
+                manager.Apply(cfg, false);
+                Require(pin.IsRegistered && preview.Status == "duplicate" && preview.ConflictWith == pin.Field,
+                    "preview conflict preserves existing pin binding");
+                cfg.PinPreviewHotkey = Prefix + 18;
+                manager.Apply(cfg, false);
                 uint first = selection.Active;
                 int id = ids[first];
                 cfg.Appearance = "light";
@@ -145,7 +154,7 @@ namespace DshScreenKit
                 cfg.Hotkey = Prefix + 14;
                 cfg.ScreenshotHotkey = Prefix + 15;
                 manager.Apply(cfg, false);
-                Require(ids[first] == id && record.Active == first && ids.Count == 5, "three-way swap");
+                Require(ids[first] == id && record.Active == first && ids.Count == 6, "three-way swap");
                 SendMessage(hwnd, Native.WM_HOTKEY, new IntPtr(id), new IntPtr(first));
                 Require(pressed == 3, "dispatch follows new owner");
                 manager.Capture = delegate(string spec) { return spec == cfg.RecordingHotkey; };
@@ -203,7 +212,7 @@ namespace DshScreenKit
                 Available(15, false);
                 cfg.Enabled = false;
                 manager.Apply(cfg, false);
-                Require(shot.IsRegistered && selection.Status == "disabled", "independent selection switch");
+                Require(shot.IsRegistered && preview.IsRegistered && selection.Status == "disabled", "independent selection switch");
                 Available(15, true);
                 cfg.ScreenshotEnabled = false;
                 manager.Apply(cfg, false);
@@ -217,7 +226,7 @@ namespace DshScreenKit
                 Require(pin.IsRegistered && pin.Status == "registered", "released internal conflict");
                 Console.WriteLine("PASS invalid, clear, pause/resume, independent toggles and re-enable");
             }
-            for (int n = 13; n <= 17; n++) Available(n, true);
+            for (int n = 13; n <= 18; n++) Available(n, true);
             Available(23, true);
             Available(24, true);
         }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Media.Imaging;
 
@@ -80,7 +81,7 @@ namespace DshScreenKit
 
         public Task<bool> Reserve(string path)
         {
-            return _files.Run(delegate
+            return _files.UpdateState(delegate
             {
                 if (string.IsNullOrEmpty(path)) return false;
                 _cache.Forget(path);
@@ -101,6 +102,31 @@ namespace DshScreenKit
         {
             var cache = _cache;
             return _files.Run(() => new List<PinHistoryEntry>(cache.Candidates(_open, () => cache == _cache)));
+        }
+
+        // Wait for captures already queued at keypress. Keep the full directory
+        // enumeration off the serial writer and out of Alt+W's bounded page.
+        internal async Task<List<PinPreviewItem>> Browse(CancellationToken stop)
+        {
+            var cache = _cache;
+            await _files.Run(() => true).ConfigureAwait(false);
+            return await Task.Run(() => PinPreviewItem.ReadDirectory(cache.DirectoryPath, stop), stop)
+                .ConfigureAwait(false);
+        }
+
+        // A read never consumes a candidate. Verify the UI's view of ownership
+        // on the same queue that serializes saves and outstanding Alt+W recalls.
+        internal Task<BitmapSource> LoadPreviewOriginal(PinPreviewItem item, bool repin, CancellationToken stop)
+        {
+            var cache = _cache;
+            return _files.Run<BitmapSource>(delegate
+            {
+                if (stop.IsCancellationRequested || cache != _cache ||
+                    !cache.ContainsPath(item.Path) || _open.Contains(item.Path) != repin || !item.Unchanged()) return null;
+                var image = PinImageService.Load(item.Path);
+                if (stop.IsCancellationRequested || cache != _cache || !item.Unchanged()) return null;
+                return image;
+            });
         }
 
         public Task<PinHistoryEntry> Take()

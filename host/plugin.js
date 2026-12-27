@@ -18,7 +18,7 @@ export function createBridge(ctx, rawConfig, version) {
   const translations = createTranslationService(ctx, log)
   const supervisor = createHelperSupervisor(() => transport.start(), log)
   const send = message => !peer?.blocked && transport.send(message)
-  const hotkeys = createHotkeyChannel(send, () => supervisor.exhausted)
+  const hotkeys = createHotkeyChannel(send, () => supervisor.exhausted, () => peer?.supports('pin-preview'))
   const policy = createPolicyChannel(message => {
     if (message.action === 'listPrograms' && peer && !peer.supports('list-programs')) return false
     return send(message)

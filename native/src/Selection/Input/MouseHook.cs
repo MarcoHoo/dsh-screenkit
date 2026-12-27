@@ -16,6 +16,7 @@ namespace DshScreenKit
         private bool _suspended;
         private int _epoch;
         internal bool TrackMovement;
+        internal Func<Native.POINT, int, bool> QueuePreviewWheel;
 
         internal MouseHook(int threshold, Action<int, Native.POINT, uint> receive)
         {
@@ -51,6 +52,12 @@ namespace DshScreenKit
                         msg == Native.WM_MOUSEWHEEL || msg == Native.WM_MOUSEHWHEEL)
                     {
                         var info = (Native.MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(Native.MSLLHOOKSTRUCT));
+                        // Route the original notch before Windows chooses a
+                        // destination HWND. Never also deliver a queued notch
+                        // to the underlying pin or the WPF mouse device.
+                        if (msg == Native.WM_MOUSEWHEEL && QueuePreviewWheel != null &&
+                            QueuePreviewWheel(info.pt, unchecked((short)(info.mouseData >> 16))))
+                            return new IntPtr(1);
                         if (msg == Native.WM_LBUTTONDOWN && TrackMovement) _movement.Begin(info.pt);
                         else if (msg == Native.WM_LBUTTONUP || !TrackMovement) _movement.Reset();
                         if (msg != Native.WM_MOUSEMOVE || _movement.Crossed(info.pt))

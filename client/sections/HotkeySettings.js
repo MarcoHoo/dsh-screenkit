@@ -10,7 +10,8 @@ export function useHotkeySettings(form, visible, { value, disabled, setField, se
   const [resetting, setResetting] = useState(false)
   const labels = {
     hotkey: t('hotkeyLabel'), screenshotHotkey: t('screenshotHotkeyLabel'),
-    pinHotkey: t('pinHotkeyLabel'), pinClickThroughHotkey: t('pinClickThroughHotkeyLabel'),
+    pinHotkey: t('pinHotkeyLabel'), pinPreviewHotkey: t('pinPreviewHotkeyLabel'),
+    pinClickThroughHotkey: t('pinClickThroughHotkeyLabel'),
     recordingHotkey: recording.hotkeyLabel,
   }
   const hotkeyRow = (field, hint) => {

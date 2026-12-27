@@ -41,6 +41,13 @@ test('all 66 language files are complete and the generated settings script is cu
     for (const key of locales) assert.ok(data['target.' + key]?.trim(), code + '/' + key)
     assert.notEqual(data.heroOn, data.heroOff, code)
     assert.notEqual(data.pinHistoryShortenCancel, data.pinHistoryShortenConfirm, code)
+    for (const key of ['pinPreview', 'pinPreviewEmpty', 'pinPreviewHotkeyHint', 'pinPreviewHotkeyLabel']) {
+      assert.ok(data[key].trim(), code + '/' + key)
+      if (code !== 'en-US') assert.notEqual(data[key], english[key], code + '/' + key)
+    }
+    assert.notEqual(data.pinPreviewHotkeyLabel, data.pinHotkeyLabel, code)
+    assert.equal(new Set([data.pinPreviewInfoNone, data.pinPreviewInfoIndex, data.pinPreviewInfoTime]).size, 3, code)
+    assert.ok(data.pinPreviewInfoHint.includes('2 / 18'), code)
     assert.notEqual(data.translate, data.copy, code)
     assert.ok(!Object.values(data).some(text => text.includes('\uFFFD')), code)
   }
@@ -318,10 +325,15 @@ test('hotkey settings reject aliases of enabled bindings, record chords, cancel 
   delete value.hotkey
   assert.equal(row('hotkey').props.value, 'Alt+A')
   assert.equal(Config({}).hotkey.get(), 'Alt+A')
+  const preview = row('pinPreviewHotkey').props
+  assert.equal(preview.value, 'Alt+E')
+  assert.equal(preview.label, messages('zh-CN').pinPreviewHotkeyLabel)
+  assert.equal(preview.hint, messages('zh-CN').pinPreviewHotkeyHint)
+  assert.equal(await preview.onCommit('Ctrl+='), false)
   value.hotkey = previous
   assert.equal(row('hotkey').props.value, previous)
   const commit = text => row('recordingHotkey').props.onCommit(text)
-  for (const clash of ['option + Control + a', 'PGDN+Alt', 'CTRL+Plus', 'Ctrl+=', 'meta+f8']) {
+  for (const clash of ['option + Control + a', 'PGDN+Alt', 'CTRL+Plus', 'Ctrl+=', 'meta+f8', 'Alt+E']) {
     assert.equal(await commit(clash), false, clash)
   }
   for (const bad of ['Ctrl', 'Ctrl++A', 'K', 'F25', 'Ctrl+X+Y', 'Alt+F01']) assert.equal(await commit(bad), false)
@@ -356,12 +368,129 @@ test('hotkey settings reject aliases of enabled bindings, record chords, cancel 
   assert.equal(reset(false).props.disabled, true)
   reset(true).props.onClick()
   assert.equal(mutations.length, 1)
-  assert.equal(mutations[0].length, 5)
+  assert.equal(mutations[0].length, 6)
   assert.ok(mutations[0].every(op => op.op === 'set' && op.path.length === 1))
   assert.deepEqual(Object.fromEntries(mutations[0].map(op => [op.path[0], op.value])), {
-    hotkey: 'Alt+A', screenshotHotkey: 'Alt+Q', pinHotkey: 'Alt+W', recordingHotkey: 'Alt+R', pinClickThroughHotkey: '',
+    hotkey: 'Alt+A', screenshotHotkey: 'Alt+Q', pinHotkey: 'Alt+W', pinPreviewHotkey: 'Alt+E',
+    recordingHotkey: 'Alt+R', pinClickThroughHotkey: '',
   })
   assert.equal(value.model, 'unchanged')
+})
+
+test('screenshot preview defaults to the index, persists the selected detail level and respects read-only settings', () => {
+  const render = settingsPage()
+  const value = { uiLanguage: 'zh-CN' }
+  const writes = []
+  const buttons = (writable = true) => {
+    const root = render({ configForm: {
+      getSnapshot: () => ({ value, writable }),
+      set(key, next) { writes.push([key, next]); value[key] = next; return true },
+    } })
+    const group = root.children.find(node => node?.props?.['aria-labelledby'] === 'dsh-screenkit-screenshot-title')
+    const row = group.children[1].children.find(node => node?.props?.label === '截图速览辅助信息')
+    return row.type(row.props).children[1].children[0].children[0]
+  }
+  assert.deepEqual(Array.from(buttons(), item => item.children[0]), ['不显示', '只显示序号', '显示序号和时间'])
+  assert.equal(buttons()[1].props['aria-pressed'], true)
+  for (const [index, mode] of [[0, 'none'], [2, 'index-time'], [1, 'index']]) {
+    buttons()[index].props.onClick()
+    assert.deepEqual(writes.pop(), ['pinPreviewInfo', mode])
+    assert.equal(buttons()[index].props['aria-pressed'], true)
+  }
+  buttons(false)[0].props.onClick()
+  assert.equal(writes.length, 0)
+})
+
+test('preview timing starts folded and saves both phases together on release', async () => {
+  const render = settingsPage()
+  const value = { uiLanguage: 'zh-CN', pinPreviewCurves: '0,1,0,1|0,0,1,1' }
+  const writes = []
+  function editor(writable = true) {
+    const root = render({ configForm: {
+      getSnapshot: () => ({ value, writable }),
+      set(key, next) { writes.push([key, next]); value[key] = next; return true },
+      mutate(ops) {
+        const changes = Object.fromEntries(ops.map(({ path, value }) => [path[0], value]))
+        writes.push(changes)
+        Object.assign(value, changes)
+        return true
+      },
+    } })
+    const group = root.children.find(node => node?.props?.['aria-labelledby'] === 'dsh-screenkit-screenshot-title')
+    const component = group.children.find(node => node?.type?.name === 'PinCurveEditor')
+    const details = component.type(component.props)
+    assert.equal(details.type, 'details')
+    assert.ok(!details.props.open)
+    const [toolbar, duration, columns] = details.children[1].children
+    return {
+      reset: toolbar.children[1].props, graph: columns.children[0].children[0].props,
+      time: duration.props, preview: columns.children[1].props,
+    }
+  }
+  const { graph } = editor()
+  assert.deepEqual([...graph.points], [0, 0, 1, 1])
+  graph.update([.4, 0, .8, 1], false)
+  assert.equal(writes.length, 0)
+  graph.update([.5, 0, .9, 1], true)
+  assert.deepEqual(writes.pop(), ['pinPreviewCurves', '0,1,0,1|0.5,0,0.9,1'])
+  assert.deepEqual([...editor().graph.points], [.5, 0, .9, 1])
+  assert.equal(editor().time.auto, false)
+  assert.equal(editor().preview.pressMs, 40)
+  assert.equal(editor().preview.expandMs, 100)
+  await editor().time.change({ pinPreviewExpandAuto: true })
+  assert.deepEqual(writes.pop(), ['pinPreviewExpandAuto', true])
+  assert.equal(editor().time.auto, true)
+  assert.equal(Math.round(editor().preview.expandMs), 233)
+  await editor().time.change({ pinPreviewExpandAuto: false, pinPreviewExpandMs: 435 })
+  assert.deepEqual(writes.pop(), { pinPreviewExpandAuto: false, pinPreviewExpandMs: 435 })
+  assert.equal(editor().preview.expandMs, 435)
+  await editor().time.change({ pinPreviewPressMs: 140 })
+  assert.deepEqual(writes.pop(), ['pinPreviewPressMs', 140])
+  assert.equal(editor().preview.pressMs, 140)
+  assert.equal(editor().preview.expandMs, 435)
+  await editor().reset.onClick()
+  assert.deepEqual(writes.pop(), {
+    pinPreviewCurves: '0.099,0.768,0.795,0.232|0.315,0,0.088,1', pinPreviewPressMs: 40,
+    pinPreviewExpandAuto: false, pinPreviewExpandMs: 100,
+  })
+  const locked = editor(false)
+  assert.ok(locked.reset.disabled && locked.graph.disabled && locked.time.disabled)
+  await locked.reset.onClick()
+  assert.equal(writes.length, 0)
+})
+
+test('preview duration controls enforce both limits and only commit a slider drag on release', () => {
+  const render = settingsPage()
+  const root = render({ configForm: { getSnapshot: () => ({ value: {}, writable: true }) } })
+  const group = root.children.find(node => node?.props?.['aria-labelledby'] === 'dsh-screenkit-screenshot-title')
+  const component = group.children.find(node => node?.type?.name === 'PinCurveEditor')
+  const duration = component.type(component.props).children[1].children[1]
+  for (const [phase, key, min, max] of [[0, 'pinPreviewPressMs', 20, 200], [1, 'pinPreviewExpandMs', 50, 500]]) {
+    const writes = []
+    const change = (values, commit = true) => { if (commit) writes.push({ ...values }) }
+    const row = duration.type({ ...duration.props, phase, auto: !!phase, change })
+    const range = row.children[1].children[1].props
+    const input = row.children[2].children[0].props
+    assert.deepEqual([range.min, range.max, input.min, input.max], [min, max, min, max])
+    range.onPointerDown({ button: 0, currentTarget: { setPointerCapture() {} } })
+    range.onChange({ target: { valueAsNumber: min } })
+    range.onChange({ target: { valueAsNumber: max } })
+    assert.equal(writes.length, 0)
+    range.onPointerUp()
+    range.onLostPointerCapture()
+    assert.deepEqual(writes, [phase ? { [key]: max, pinPreviewExpandAuto: false } : { [key]: max }])
+    for (const [value, expected] of [[0, min], [10000, max], [min + 3.6, min + 4]]) {
+      const event = { target: { value: String(value), valueAsNumber: value } }
+      input.onChange(event)
+      assert.equal(writes.length, 1)
+      input.onBlur(event)
+      assert.equal(writes.pop()[key], expected)
+    }
+    if (phase) {
+      row.children[3].props.onClick()
+      assert.deepEqual(writes.pop(), { pinPreviewExpandAuto: false })
+    }
+  }
 })
 
 test('recording quality buttons save the preference and reflect it on the next render', () => {

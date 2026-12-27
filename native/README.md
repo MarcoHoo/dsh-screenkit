@@ -23,6 +23,13 @@ All paths below are relative to `native/src/`. The compiler discovers C# files r
 | `Diagnostics/` | Preview rendering, exception reporting and developer commands |
 
 See the [architecture guide](../docs/ARCHITECTURE.md) and [regression checklist](../docs/TESTING.md) for control flow and module boundaries.
+
+### Screenshot preview
+
+The `Pins/Preview` directory contains the `Alt+E` gallery. It reads a full history index, decodes a small set of thumbnails and draws rounded images on a single monitor. `PinManager.Preview.cs` remembers the last displayed selection whenever the gallery closes, including cancellation. `PinPreviewPosition.cs` matches a local path digest against the current history after a restart. `Alt+W` still uses the bounded recall cache.
+
+The default screenshot suite checks the index, movement, layout, corners and cache. To run the additional desktop checks in a Windows test session, set `DSH_TEST_PIN_UI=1` for `native/build.ps1 -TestScreenshots`. This opens temporary windows on the connected monitors, using synthetic PNGs and window-local input events. Clear the variable to return to the default suite.
+
 ## Build
 
 Run `npm run build` from the repository root after changing version metadata, settings, language resources, client source or generators. `npm run build:native` also compiles the helper. `npm run test:native` runs all five default suites in a private temporary folder. Use `-TestTranslation` to run only the request, history and off-screen card checks. See the [settings regression guide](../docs/SETTINGS-REGRESSION.md).

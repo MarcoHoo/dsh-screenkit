@@ -16,11 +16,13 @@ export function useConfig(form) {
   const code = resolveUiLanguage(value.uiLanguage, SYSTEM_LANGUAGE)
   const t = useCallback(key => MESSAGES[code]?.[key] ?? MESSAGES['en-US'][key] ?? key, [code])
 
-  const setField = useCallback(async (field, value) => {
+  const setFields = useCallback(async changes => {
     if (!form || snapshot.writable === false) return false
     setError('')
     try {
-      const accepted = await form.set(field, value)
+      const entries = Object.entries(changes)
+      const accepted = entries.length === 1 ? await form.set(...entries[0])
+        : await form.mutate(entries.map(([field, value]) => ({ op: 'set', path: [field], value })))
       if (!accepted) {
         setError('saveFailed')
         return false
@@ -31,6 +33,7 @@ export function useConfig(form) {
       return false
     }
   }, [form, snapshot.writable])
+  const setField = useCallback((field, value) => setFields({ [field]: value }), [setFields])
 
   const commitInteger = (field, errorKey) => draft => {
     const text = String(draft ?? '').trim()
@@ -40,5 +43,5 @@ export function useConfig(form) {
     return Promise.resolve(false)
   }
 
-  return { snapshot, value, code, t, setField, error, setError, commitInteger, disabled: snapshot.writable === false }
+  return { snapshot, value, code, t, setField, setFields, error, setError, commitInteger, disabled: snapshot.writable === false }
 }

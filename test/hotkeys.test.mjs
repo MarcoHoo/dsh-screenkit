@@ -4,10 +4,10 @@ import { setImmediate } from 'node:timers/promises'
 import { createHotkeyChannel } from '../host/routes/HotkeyRoute.js'
 import { DEFAULTS } from '../logic.js'
 
-const fields = ['hotkey', 'screenshotHotkey', 'pinHotkey', 'pinClickThroughHotkey', 'recordingHotkey']
-function channel() {
+const fields = ['hotkey', 'screenshotHotkey', 'pinHotkey', 'pinPreviewHotkey', 'pinClickThroughHotkey', 'recordingHotkey']
+function channel(supportsPreview = true) {
   const sent = []
-  const bridge = createHotkeyChannel(message => { sent.push(message); return true })
+  const bridge = createHotkeyChannel(message => { sent.push(message); return true }, () => false, () => supportsPreview)
   const url = 'http://localhost' + bridge.route.path
   const get = () => bridge.route.fetch(new Request(url))
   const post = (body, signal) => bridge.route.fetch(new Request(url, {
@@ -43,6 +43,20 @@ test('hotkey channel accepts only complete, current snapshots and exposes only s
   assert.equal((await (await get()).json()).revision, next)
   bridge.reset()
   assert.equal((await get()).status, 503)
+})
+
+test('only a legacy helper can omit preview and it must report all five existing bindings', async () => {
+  for (const supported of [true, false]) {
+    const { bridge, status, get } = channel(supported)
+    const omit = field => status.items.filter(item => item.field !== field)
+    bridge.receive({ ...status, items: omit('pinHotkey') })
+    assert.equal((await get()).status, 503)
+    bridge.receive({ ...status, items: omit('pinPreviewHotkey') })
+    assert.equal((await get()).status, supported ? 503 : 200)
+    bridge.receive(status)
+    const { items } = await (await get()).json()
+    assert.equal(items.find(item => item.field === 'pinPreviewHotkey').active, 'Alt+E')
+  }
 })
 
 test('retry targets the selected field or all failures, waits for the matching reply and handles helper exit', async () => {

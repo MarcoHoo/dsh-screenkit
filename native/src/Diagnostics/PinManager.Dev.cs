@@ -54,6 +54,10 @@ namespace DshScreenKit
             d["pinHotkey"] = _cfg.PinHotkey;
             d["pinHotkeyRegistered"] = IsPinHotkeyRegistered;
             d["pinHotkeyError"] = PinHotkeyError;
+            d["pinPreviewHotkey"] = _cfg.PinPreviewHotkey;
+            d["pinPreviewHotkeyRegistered"] = PreviewShortcut.IsRegistered;
+            d["pinPreviewHotkeyError"] = PreviewShortcut.LastError;
+            d["previewOpen"] = _preview != null;
             d["pinClickThroughHotkey"] = _cfg.PinClickThroughHotkey;
             d["pinClickThroughHotkeyRegistered"] = IsClickThroughHotkeyRegistered;
             d["pinClickThroughHotkeyError"] = ClickThroughHotkeyError;

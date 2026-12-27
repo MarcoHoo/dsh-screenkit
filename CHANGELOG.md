@@ -1,5 +1,20 @@
 # 更新日志 / Changelog
 
+## v1.3.8 — 2026-12-27
+
+- 新增「截图速览」。按 `Alt+E` 在鼠标所在显示器浏览全部历史截图，包括已贴出的图片。滚轮切换，单击选中图或按 `Enter` 贴出。再次打开会回到上次退出时选中的图片，即使没有贴图或重启过 DSH。
+- 圆角缩略图保留原始宽高比，按距离缩小并淡出。再次贴出已打开的截图会复用原窗口。`Alt+W` 保持原有的逐张找回顺序。
+- 鼠标按下选中图或按 `Enter` 时，截图先轻微回缩，再平滑展开到原图大小，周围缩略图同步淡出。展开期间即可缩放或拖动贴图。
+- 在截图设置中展开「速览贴图动画」，可以分别调整回缩和放大的贝塞尔曲线及动画时长。回缩默认 40 毫秒，可设 20–200 毫秒。放大默认固定 100 毫秒，可设 50–500 毫秒或切换到自动。修改即时生效，支持慢放预览和恢复默认。
+- 修复贴图后再次按 `Alt+E` 需要先点击相邻截图才能滚动的问题。速览打开后可直接滚动切换，底层贴图保持原有大小。
+- 速览默认显示序号和总数。可隐藏标签或加入截图时间。图内空间不足时，标签整体移到图外。
+- Added Screenshot preview. Press `Alt+E` to browse the full history on the pointer's monitor, including open pins. Scroll to select and click the selected image or press `Enter` to pin it. The preview remembers the last selection even if you close it without pinning or restart DSH.
+- Rounded previews preserve each image's aspect ratio and fade toward the edges. Pinning an open image again reuses its window. `Alt+W` keeps the existing sequential recall order.
+- The selected thumbnail shrinks slightly on mouse-down or `Enter`, then expands into a full-size pin as neighbouring images fade. Dragging and zooming work during expansion.
+- Expand **Preview to pin** in screenshot settings to edit both Bézier curves and durations. The press defaults to 40 ms (20–200 ms) and expansion to a fixed 100 ms (50–500 ms). Automatic expansion remains available. Changes apply immediately. You can replay the sample in slow motion or reset both phases.
+- Fixed scrolling after pinning and reopening Screenshot preview. The first wheel notch switches images without requiring a click on a neighbouring thumbnail or zooming the pin underneath.
+- Screenshot preview shows the image number and total by default. You can hide the label or add the capture time. The entire label moves outside the image when space is tight.
+
 ## v1.3.7 — 2026-12-25
 
 - 修复部分 Windows 环境在取词管道开头写入 UTF-8 标记时，首条请求解析失败、取词进程退出并误触发应用暂停的问题。

@@ -1,6 +1,7 @@
 // Shared, serializable settings contract. Only native:true fields may cross the
 // helper boundary. Local app rules have their own store and never enter DSH.
 import { UI_LANGUAGES, normalizeTargetLanguage, resolveUiLanguage } from '../languages.js'
+import { DEFAULT_CURVES, normalizeCurves } from './preview-curves.js'
 
 export const TARGET_LANGUAGES = Object.freeze(['auto', ...Object.keys(UI_LANGUAGES)])
 export const HOTKEY_MAX_LENGTH = 80
@@ -29,12 +30,18 @@ export const SETTINGS = {
   screenshotTextFontSize: { type: 'integer', min: 6, max: 300, default: 30, native: true, inputLength: 3 },
   screenshotTextFontFamily: { type: 'string', default: 'Microsoft YaHei UI', maxLength: 100, nonempty: true, native: true },
   pinSaveDir: { type: 'string', default: '', directory: 'pin-history', maxLength: 500, native: true },
-  recordingHotkey: shortcut('Alt+R', 5),
+  recordingHotkey: shortcut('Alt+R', 6),
   // The editor limits new input. Never truncate an existing recording path.
   recordingSaveDir: { type: 'string', default: '', directory: 'Recordings', inputLength: 500, native: true },
   recordingQuality: { type: 'enum', values: ['standard', 'high', 'original'], default: 'high', native: true },
   pinHotkey: shortcut('Alt+W', 3),
-  pinClickThroughHotkey: shortcut('', 4),
+  pinPreviewHotkey: shortcut('Alt+E', 4),
+  pinPreviewInfo: { type: 'enum', values: ['none', 'index', 'index-time'], default: 'index', native: true },
+  pinPreviewCurves: { type: 'string', default: DEFAULT_CURVES, native: true, maxLength: 71 },
+  pinPreviewPressMs: { type: 'integer', min: 20, max: 200, default: 40, native: true },
+  pinPreviewExpandMs: { type: 'integer', min: 50, max: 500, default: 100, native: true },
+  pinPreviewExpandAuto: { type: 'boolean', default: false, native: true },
+  pinClickThroughHotkey: shortcut('', 5),
   pinHistoryRetention: { type: 'enum', values: Object.keys(PIN_HISTORY_DAYS), default: '7d', native: true },
   provider: { type: 'string', default: '', maxLength: 160 },
   model: { type: 'string', default: '', maxLength: 200 },
@@ -67,6 +74,7 @@ export function inRange(spec, value) {
 }
 
 function normalizeValue(key, spec, value, editing) {
+  if (key === 'pinPreviewCurves') return normalizeCurves(value)
   if (key === 'targetLanguage') return normalizeTargetLanguage(value)
   switch (spec.type) {
     case 'boolean': return typeof value === 'boolean' ? value : spec.default

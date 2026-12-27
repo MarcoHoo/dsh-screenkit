@@ -22,6 +22,7 @@ namespace DshScreenKit
                 var image = PinManager.MakeDevPattern(41, 33);
                 VerifyCleanup(dir, image);
                 VerifyStore(dir, image);
+                PinPreviewTests.Run(dir);
                 VerifyFullQueue(dir, image);
                 VerifyUiRecovery(dir, image);
                 Console.WriteLine("PASS safe retention of manual, renamed, edited, replaced and legacy PNGs");
@@ -60,6 +61,9 @@ namespace DshScreenKit
                     first.Result.HistoryPath != next.Result.HistoryPath, "rapid consecutive recall");
             }
             Check(store.Current.ScanCount == 1, "no full rescan per save or recall");
+            var gallery = store.Browse(CancellationToken.None).Result;
+            Check(gallery.Count == 1212 && store.Current.Count == PinHistoryCache.MaxPaths - 20,
+                "preview includes all open pins and older pages without changing the recall cache");
             Console.WriteLine("PASS 1200 files, 12 saves and 20 recalls, scans=" + store.Current.ScanCount +
                 " cached=" + store.Current.Count + " elapsedMs=" + clock.ElapsedMilliseconds);
 
@@ -179,7 +183,7 @@ namespace DshScreenKit
             Console.WriteLine("PASS failed save reported on dispatcher, retry clears the error and updates the saved file");
         }
 
-        private static void PumpUntil(Func<bool> done)
+        internal static void PumpUntil(Func<bool> done)
         {
             var frame = new DispatcherFrame();
             var clock = System.Diagnostics.Stopwatch.StartNew();

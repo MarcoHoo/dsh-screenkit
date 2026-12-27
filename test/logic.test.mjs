@@ -1,6 +1,7 @@
 import test from 'node:test'
 import { LEGACY_TARGETS, UI_LANGUAGES, resolveUiLanguage } from '../languages.js'
 import assert from 'node:assert/strict'
+import { DEFAULT_CURVES, curveProgress, parseCurves } from '../config/preview-curves.js'
 import {
   BUILTIN_TRANSLATION_PROMPT,
   DEFAULTS,
@@ -20,6 +21,30 @@ import {
   resolveTarget,
   routeLabel,
 } from '../logic.js'
+
+test('preview defaults use the tuned curves and still accept previous timing and vertical tangents', () => {
+  assert.equal(helperConfig({}).pinPreviewCurves, DEFAULT_CURVES)
+  const [pressDefault, expandDefault] = parseCurves(DEFAULT_CURVES)
+  assert.deepEqual(pressDefault, [.099, .768, .795, .232])
+  assert.deepEqual(expandDefault, [.315, 0, .088, 1])
+  assert.ok(Math.abs(curveProgress(pressDefault, .1691875) - .37225) < 1e-6)
+  assert.ok(Math.abs(curveProgress(expandDefault, .503296875) - .84375) < 1e-6)
+  const previous = '0.333333,0.666667,0.666667,1|0.333333,1,0.666667,1'
+  const [press, expand] = parseCurves(previous)
+  for (let i = 0; i <= 100; i++) {
+    const t = i / 100
+    assert.ok(Math.abs(curveProgress(press, t) - (1 - (1 - t) ** 2)) < 1e-6)
+    assert.ok(Math.abs(curveProgress(expand, t) - (1 - (1 - t) ** 3)) < 1e-6)
+    assert.ok(Math.abs(curveProgress([0, 0, 1, 1], t) - t) < 1e-6)
+  }
+  const custom = '0,1,0,1|0.45,0,1,1'
+  assert.equal(helperConfig({ pinPreviewCurves: custom }).pinPreviewCurves, custom)
+  assert.ok(Math.abs(curveProgress(parseCurves(custom)[0], .125) - .875) < 1e-6)
+  for (const raw of [null, 1, '', '0,1,1,0', '0,1,0,-1|0,0,1,1', '0,0,1,1|1.01,0,1,1',
+    '0,NaN,1,1|0,0,1,1', '0,0,1,1|0,0.1234567,1,1', '0,0,1,1|0,1,1,1|0,0,1,1']) {
+    assert.equal(helperConfig({ pinPreviewCurves: raw }).pinPreviewCurves, DEFAULT_CURVES)
+  }
+})
 
 test('target languages and default config stay aligned', () => {
   assert.equal(DEFAULTS.targetLanguage, 'auto')
@@ -41,6 +66,8 @@ test('target languages and default config stay aligned', () => {
   assert.equal(DEFAULTS.pinSaveDir, '')
   assert.equal(DEFAULTS.recordingSaveDir, '')
   assert.equal(DEFAULTS.pinHotkey, 'Alt+W')
+  assert.equal(DEFAULTS.pinPreviewHotkey, 'Alt+E')
+  assert.equal(DEFAULTS.pinPreviewInfo, 'index')
   assert.equal(DEFAULTS.pinClickThroughHotkey, '')
   assert.equal(DEFAULTS.pinHistoryRetention, '7d')
   assert.deepEqual(Object.keys(TARGETS), Object.keys(UI_LANGUAGES))
@@ -54,6 +81,14 @@ test('the selection hotkey defaults to Alt+A and respects saved or disabled shor
   for (const hotkey of ['Alt+Shift+T', 'Ctrl+Alt+P', '']) {
     assert.equal(helperConfig({ hotkey }).hotkey, hotkey)
   }
+})
+
+test('adding screenshot preview preserves the existing pin shortcut and accepts opt-out', () => {
+  const old = helperConfig({ pinHotkey: 'Ctrl+Alt+W' })
+  assert.equal(old.pinHotkey, 'Ctrl+Alt+W')
+  assert.equal(old.pinPreviewHotkey, 'Alt+E')
+  assert.equal(helperConfig({ pinPreviewHotkey: '  ' }).pinPreviewHotkey, '')
+  assert.equal(helperConfig({ pinPreviewHotkey: '  Alt+F5 ' }).pinPreviewHotkey, 'Alt+F5')
 })
 
 test('normalizeConfig fills defaults and rejects bad enum values', () => {
@@ -147,7 +182,13 @@ test('recording quality defaults to HD and only accepts supported levels', () =>
 
 test('helperConfig exposes only helper keys', () => {
   const helper = helperConfig({ ...DEFAULTS, model: 'x', translatePrompt: 'secret' })
-  assert.deepEqual(Object.keys(helper).sort(), ['appearance', 'autoCapture', 'enabled', 'hotkey', 'pinClickThroughHotkey', 'pinHistoryRetention', 'pinHotkey', 'pinSaveDir', 'recordingHotkey', 'recordingQuality', 'recordingSaveDir', 'screenshotAutoCopy', 'screenshotEnabled', 'screenshotHotkey', 'screenshotStrokeWidth', 'screenshotTextFontFamily', 'screenshotTextFontSize', 'showSource', 'skipDSH', 'targetLanguage', 'toolbarTimeoutSeconds', 'uiLanguage'])
+  assert.deepEqual(Object.keys(helper).sort(), ['appearance', 'autoCapture', 'enabled', 'hotkey', 'pinClickThroughHotkey', 'pinHistoryRetention', 'pinHotkey', 'pinPreviewCurves', 'pinPreviewExpandAuto', 'pinPreviewExpandMs', 'pinPreviewHotkey', 'pinPreviewInfo', 'pinPreviewPressMs', 'pinSaveDir', 'recordingHotkey', 'recordingQuality', 'recordingSaveDir', 'screenshotAutoCopy', 'screenshotEnabled', 'screenshotHotkey', 'screenshotStrokeWidth', 'screenshotTextFontFamily', 'screenshotTextFontSize', 'showSource', 'skipDSH', 'targetLanguage', 'toolbarTimeoutSeconds', 'uiLanguage'])
+  assert.equal(helper.pinPreviewPressMs, 40)
+  assert.equal(helper.pinPreviewExpandMs, 100)
+  assert.equal(helper.pinPreviewExpandAuto, false)
+  assert.equal(helper.pinPreviewInfo, 'index')
+  for (const mode of ['none', 'index', 'index-time']) assert.equal(helperConfig({ pinPreviewInfo: mode }).pinPreviewInfo, mode)
+  assert.equal(helperConfig({ pinPreviewInfo: 'invalid' }).pinPreviewInfo, 'index')
   assert.equal('model' in helper, false)
   assert.equal('translatePrompt' in helper, false)
   assert.equal(helper.screenshotHotkey, 'Alt+Q')

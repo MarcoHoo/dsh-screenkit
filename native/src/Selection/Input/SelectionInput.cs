@@ -14,6 +14,7 @@ namespace DshScreenKit
 
         internal Action OutsideMouseDown;
         internal Action<int, int> MouseDownObserver;
+        internal Func<Native.POINT, int, bool> QueuePreviewWheel { set { _hook.QueuePreviewWheel = value; } }
         internal SelectionGestureDetector Gesture { get { return _gesture; } }
 
         internal SelectionInput(ToolbarController toolbar, SelectionCoordinator coordinator)

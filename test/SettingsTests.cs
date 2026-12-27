@@ -23,7 +23,7 @@ namespace DshScreenKit
         {
             var cfg = new HelperConfig();
             Check(cfg.Hotkey == "Alt+A" && cfg.ScreenshotHotkey == "Alt+Q" && cfg.PinHotkey == "Alt+W"
-                && cfg.PinClickThroughHotkey == "" && cfg.RecordingHotkey == "Alt+R", "default shortcuts");
+                && cfg.PinPreviewHotkey == "Alt+E" && cfg.PinClickThroughHotkey == "" && cfg.RecordingHotkey == "Alt+R", "default shortcuts");
             Check(cfg.ToolbarTimeoutSeconds == 10 && cfg.ScreenshotStrokeWidth == 6
                 && cfg.ScreenshotTextFontSize == 30, "default numbers");
             Check(cfg.PinHistoryRetention == "7d" && cfg.DefaultRecordingQuality == RecordingQuality.High,
@@ -57,8 +57,39 @@ namespace DshScreenKit
             var copy = cfg.Clone();
             Apply(copy, @"{""enabled"":true,""screenshotEnabled"":false,""hotkey"":""F24"",""targetLanguage"":null}");
             Check(copy.HotkeyEnabled("hotkey") && copy.TargetLanguage == "auto", "reset target");
-            foreach (string key in new[] { "screenshotHotkey", "pinHotkey", "pinClickThroughHotkey", "recordingHotkey" })
+            foreach (string key in new[] { "screenshotHotkey", "pinHotkey", "pinPreviewHotkey", "pinClickThroughHotkey", "recordingHotkey" })
                 Check(!copy.HotkeyEnabled(key) && cfg.HotkeyEnabled(key), "independent gate " + key);
+            Check(cfg.PinPreviewHotkey == "Alt+E", "legacy configuration keeps the preview default");
+            Check(cfg.PinPreviewInfo == "index", "legacy configuration displays number and total");
+            Check(cfg.PinPreviewCurves == SettingDefaults.DefaultPinPreviewCurves, "legacy preview timing");
+            Check(cfg.PinPreviewPressMs == 40 && !cfg.PinPreviewExpandAuto && cfg.PinPreviewExpandMs == 100,
+                "default fixed durations");
+            Apply(copy, @"{""pinPreviewPressMs"":80,""pinPreviewExpandMs"":233,""pinPreviewExpandAuto"":true}");
+            Check(copy.PinPreviewPressMs == 80 && copy.PinPreviewExpandAuto && copy.PinPreviewExpandMs == 233,
+                "explicit automatic expansion is preserved");
+            Apply(copy, @"{""pinPreviewPressMs"":20,""pinPreviewExpandMs"":50,""pinPreviewExpandAuto"":false}");
+            Check(copy.PinPreviewPressMs == 20 && copy.PinPreviewExpandMs == 50 && !copy.PinPreviewExpandAuto,
+                "minimum manual durations");
+            Apply(copy, @"{""pinPreviewPressMs"":200,""pinPreviewExpandMs"":500}");
+            Check(copy.PinPreviewPressMs == 200 && copy.PinPreviewExpandMs == 500, "maximum manual durations");
+            Apply(copy, @"{""pinPreviewPressMs"":19,""pinPreviewExpandMs"":49}");
+            Apply(copy, @"{""pinPreviewPressMs"":201,""pinPreviewExpandMs"":501}");
+            Apply(copy, @"{""pinPreviewPressMs"":81.5,""pinPreviewExpandMs"":""200""}");
+            Check(copy.PinPreviewPressMs == 200 && copy.PinPreviewExpandMs == 500, "reject invalid durations");
+            Apply(copy, @"{""pinPreviewCurves"":""0,1,0,1|0.45,0,1,1""}");
+            Apply(copy, @"{""pinPreviewCurves"":""0,0,1,1|1.01,0,1,1""}");
+            Check(copy.PinPreviewCurves == "0,1,0,1|0.45,0,1,1", "invalid curve pair keeps both valid curves");
+            foreach (string mode in new[] { "none", "index", "index-time" })
+            {
+                Apply(copy, "{\"pinPreviewInfo\":\"" + mode + "\"}");
+                Check(copy.PinPreviewInfo == mode, "preview info " + mode);
+            }
+            Apply(copy, @"{""pinPreviewInfo"":""unknown""}");
+            Check(copy.PinPreviewInfo == "index-time", "ignore unknown preview choice");
+            Apply(copy, @"{""pinPreviewHotkey"":""  Ctrl+Alt+E  ""}");
+            Check(copy.PinPreviewHotkey == "Ctrl+Alt+E" && cfg.PinPreviewHotkey == "Alt+E", "remap preview only");
+            Apply(copy, @"{""pinPreviewHotkey"":""  ""}");
+            Check(copy.PinPreviewHotkey == "", "clear preview");
             Check(cfg.Hotkey == "" && cfg.TargetLanguage == "ko-KR" && copy.PinHotkey == "F14", "clone isolation");
 
             string longPath = @"D:\" + new string('a', 505);
@@ -78,6 +109,8 @@ namespace DshScreenKit
                 HelperConfig.ApplyFrom(cfg, new Dictionary<string, object> { { "uiLanguage", locale }, { "targetLanguage", locale } });
                 UiText.SetLanguage(cfg.UiLanguage);
                 Check(cfg.TargetLanguage == locale && UiText.Language == locale, "embedded dictionary " + locale);
+                Check(PinPreviewController.Caption != "pinPreview" && UiText.T("pinPreviewEmpty") != "pinPreviewEmpty",
+                    "preview text available in " + locale);
             }
             UiText.SetLanguage("auto");
 

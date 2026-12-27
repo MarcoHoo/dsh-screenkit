@@ -1,0 +1,184 @@
+.dsh-screenkit-curves {
+  --curve-blue: #4588ed;
+  --curve-orange: #e58a38;
+  container-type: inline-size;
+}
+.dsh-screenkit-curves .dsh-screenkit-advancedTitle { flex-shrink: 0; }
+.dsh-screenkit-curves .dsh-screenkit-advancedBody { padding-bottom: 16px; }
+.dsh-screenkit-curves :is(.curve-toolbar, .curve-actions, .curve-switch, button, label) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dsh-screenkit-curves :is(.curve-toolbar, .curve-actions) {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.dsh-screenkit-curves .curve-toolbar { margin-bottom: 12px; padding-top: 4px; }
+.dsh-screenkit-curves button {
+  justify-content: center;
+  border: none;
+  border-radius: 7px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+}
+.dsh-screenkit-curves button:enabled:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); }
+.dsh-screenkit-curves button:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); }
+.dsh-screenkit-curves :disabled { cursor: default; opacity: .55; }
+.dsh-screenkit-curves .curve-switch { gap: 3px; padding: 3px; border-radius: 10px; background: var(--dsw-alias-bg-base); }
+.dsh-screenkit-curves .curve-switch button { flex-wrap: wrap; row-gap: 0; padding-block: 4px; }
+.dsh-screenkit-curves .curve-switch button[aria-pressed=true] {
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: 0 1px 4px #16224122, 0 0 0 .5px var(--dsw-alias-border-l1);
+  font-weight: 550;
+}
+.dsh-screenkit-curves small { font-size: 10.5px; font-weight: 400; color: var(--dsw-alias-label-secondary); white-space: nowrap; }
+.dsh-screenkit-curves .curve-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.13fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.dsh-screenkit-curves .curve-panel { display: grid; grid-template-rows: 1fr auto; gap: 10px; min-width: 0; }
+.dsh-screenkit-curves :is(.dsh-screenkit-curveGraph, .curve-stage) {
+  width: 100%;
+  display: block;
+  background: var(--dsw-alias-bg-base);
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 10px;
+  user-select: none;
+  overflow: hidden;
+}
+.dsh-screenkit-curveGraph { touch-action: none; color: var(--dsw-alias-label-secondary); }
+.dsh-screenkit-curveGraph text { fill: currentColor; font: 9px sans-serif; }
+.dsh-screenkit-curveGraph .curve-grid { stroke: currentColor; opacity: .18; stroke-width: .75; }
+.dsh-screenkit-curveGraph .curve-trace { fill: none; stroke: var(--dsw-alias-brand-primary); stroke-width: 2.8; }
+.dsh-screenkit-curveGraph .curve-marker { fill: var(--dsw-alias-brand-primary); stroke: white; stroke-width: 1.5; }
+.dsh-screenkit-curves .curve-a { color: var(--curve-blue); }
+.dsh-screenkit-curves .curve-b { color: var(--curve-orange); }
+.dsh-screenkit-curves:has(input:enabled) [data-handle] { cursor: grab; }
+.dsh-screenkit-curves [data-handle]:hover { fill: currentColor; fill-opacity: .15; }
+.dsh-screenkit-curves .curve-coords { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; min-width: 0; direction: ltr; }
+.dsh-screenkit-curves label {
+  min-width: 0;
+  gap: 2px;
+  border-radius: 7px;
+  padding-inline: 7px 3px;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--dsw-alias-border-l1);
+}
+.dsh-screenkit-curves label:focus-within { border-color: currentColor; }
+.dsh-screenkit-curves input[type=number] {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: 30px;
+  padding: 0;
+  appearance: textfield;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  outline: none;
+  border: none;
+}
+.dsh-screenkit-curves input::-webkit-inner-spin-button { appearance: none; }
+.dsh-screenkit-curves .curve-duration {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-screenkit-curves .curve-range {
+  flex: 1 1 160px;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 9px;
+}
+.dsh-screenkit-curves .curve-range input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  height: 20px;
+  accent-color: var(--dsw-alias-brand-primary);
+  cursor: pointer;
+}
+.dsh-screenkit-curves .curve-range input:disabled { cursor: default; }
+.dsh-screenkit-curves .curve-ms {
+  width: 78px;
+  padding-inline: 4px 8px;
+  color: var(--dsw-alias-label-secondary);
+  font-weight: 400;
+}
+.dsh-screenkit-curves .curve-ms input { height: 28px; }
+.dsh-screenkit-curves .curve-ms input::placeholder { color: var(--dsw-alias-label-secondary); }
+.dsh-screenkit-curves .curve-ms:focus-within { border-color: var(--dsw-alias-brand-primary); }
+.dsh-screenkit-curves .curve-ms:has(:invalid) { border-color: var(--dsw-alias-state-error-primary); }
+.dsh-screenkit-curves .curve-auto {
+  padding-block: 5px;
+  border: 1px solid var(--dsw-alias-border-l1);
+}
+.dsh-screenkit-curves .curve-auto[aria-pressed=true] {
+  color: var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  border-color: color-mix(in srgb, currentColor 34%, transparent);
+}
+@container (max-width: 480px) {
+  .dsh-screenkit-curves .curve-range { flex: 1 1 100%; order: 1; }
+  .dsh-screenkit-curves .curve-ms { margin-inline-start: auto; }
+}
+.dsh-screenkit-curves .curve-stage {
+  display: grid;
+  place-items: center;
+  position: relative;
+  background: radial-gradient(#99baff26 .9px, transparent 1px) 50% 50% / 14px 14px,
+    radial-gradient(ellipse at 50% 90%, #394d78, #1b2842 70%, #162036);
+}
+.dsh-screenkit-curves .curve-picture {
+  position: relative;
+  width: 42%;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1.5px #8fbaff, 0 4px 18px #060a2766;
+}
+.dsh-screenkit-curves .curve-neighbors { position: absolute; inset: 0; }
+.dsh-screenkit-curves .curve-neighbors::before, .dsh-screenkit-curves .curve-neighbors::after {
+  content: '';
+  position: absolute;
+  left: 33%;
+  width: 34%;
+  height: 40%;
+  bottom: 73%;
+  opacity: .62;
+  border-radius: 4px;
+  background: linear-gradient(145deg, transparent 56%, #517d95 56% 68%, #304d76 68%), linear-gradient(115deg, #64c6c4, #d1e8e0);
+}
+.dsh-screenkit-curves .curve-neighbors::after {
+  bottom: auto;
+  top: 73%;
+  background: radial-gradient(circle at 70% 36%, #ffe1a2 8%, transparent 9%), linear-gradient(24deg, #513961 43%, #b77c9b 44% 60%, #edb598 61%);
+}
+.dsh-screenkit-curves .curve-replay { color: var(--dsw-alias-brand-primary); font-weight: 550; }
+@container (max-width: 620px) {
+  .dsh-screenkit-curves .curve-columns { grid-template-columns: minmax(0, 1fr); }
+  .dsh-screenkit-curves .curve-stage { aspect-ratio: 1.7; }
+  .dsh-screenkit-curves .dsh-screenkit-advancedDesc { display: none; }
+  .dsh-screenkit-curves .curve-reset { margin-left: auto; }
+}
+@container (max-width: 340px) {
+  .dsh-screenkit-curves .curve-coords { grid-template-columns: repeat(2, 1fr); }
+}

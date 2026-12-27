@@ -20,6 +20,7 @@ namespace DshScreenKit
         private readonly Grid _root;
         private readonly Image _image;
         private readonly TextBlock _scaleText;
+        private readonly Viewbox _scaleBadge;
         private int _shownPercent;
         private readonly Border _border;
         private readonly SolidColorBrush _borderBrush;
@@ -166,11 +167,12 @@ namespace DshScreenKit
                 CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 2, 6, 2),
                 Child = _scaleText
             };
-            _root.Children.Add(new Viewbox {
+            _scaleBadge = new Viewbox {
                 HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
                 Margin = new Thickness(ShadowPadDip + 5), StretchDirection = StretchDirection.DownOnly,
                 IsHitTestVisible = false, Child = badge
-            });
+            };
+            _root.Children.Add(_scaleBadge);
             UpdateScaleText();
             Content = _root;
 
@@ -217,6 +219,11 @@ namespace DshScreenKit
 
         private IntPtr PinWindowProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
+            if (msg == Native.WM_MOUSEWHEEL && _owner.TryPreviewWheel(unchecked((short)(wParam.ToInt64() >> 16)), lParam))
+            {
+                handled = true;
+                return IntPtr.Zero;
+            }
             if (msg == Native.WM_GETMINMAXINFO && lParam != IntPtr.Zero)
             {
                 // The desktop's default tracking limit can silently clamp SetWindowPos.
@@ -234,7 +241,7 @@ namespace DshScreenKit
             if (_hwnd == IntPtr.Zero) _hwnd = new WindowInteropHelper(this).Handle;
             ApplyExtendedStyles();
             SetPhysicalBounds(_leftPx, _topPx, _widthPx, _heightPx);
-            BeginPinFlash();
+            if (_opening == null) BeginPinFlash();
         }
 
         /// <summary>
@@ -369,7 +376,7 @@ namespace DshScreenKit
             // Windows may reposition the HWND independently after a display change.
             Native.RECT window = Native.GetWindowRectSafe(_hwnd);
             int left = _leftPx, top = _topPx;
-            if (!_zooming && window.Width > 0 && window.Height > 0)
+            if (!_zooming && _opening == null && window.Width > 0 && window.Height > 0)
             {
                 left = window.Left + ShadowPadPx;
                 top = window.Top + ShadowPadPx;
@@ -404,15 +411,16 @@ namespace DshScreenKit
             _edgeOffset.X = _edgeOffset.Y = 0;
             _dpiScale = DpiScaleForPoint(CenterX, CenterY);
             LayoutImage();
+            if (_opening != null) PrepareOpeningViewport();
             int pad = ShadowPadPx;
             int w = WindowWidthPx, h = WindowHeightPx;
             // Once shown, WPF synchronizes its window properties from WM_MOVE
             // and WM_SIZE. Setting all four individually resizes twice per frame.
             if (_hwnd != IntPtr.Zero && Native.SetWindowPos(_hwnd, IntPtr.Zero,
-                _leftPx - pad, _topPx - pad, w, h, Native.SWP_NOACTIVATE | Native.SWP_NOZORDER))
+                _viewportLeft - pad, _viewportTop - pad, w, h, Native.SWP_NOACTIVATE | Native.SWP_NOZORDER))
                 return;
-            Left = (_leftPx - pad) / _dpiScale;
-            Top = (_topPx - pad) / _dpiScale;
+            Left = (_viewportLeft - pad) / _dpiScale;
+            Top = (_viewportTop - pad) / _dpiScale;
             Width = w / _dpiScale;
             Height = h / _dpiScale;
         }
@@ -461,6 +469,28 @@ namespace DshScreenKit
         {
             Show();
             if (_hwnd != IntPtr.Zero) SetPhysicalBounds(_leftPx, _topPx, _widthPx, _heightPx, true);
+        }
+
+        // Re-present the original PNG in the same window. Keeping the ticket
+        // avoids a close/save cycle, a second pin and a transient Alt+W candidate.
+        internal void Repin(BitmapSource original, Native.POINT position, PinPreviewTransition transition)
+        {
+            Hide();
+            _dragging = false;
+            if (_root.IsMouseCaptured) _root.ReleaseMouseCapture();
+            SetClickThrough(false);
+            _logical = original;
+            _image.Source = original;
+            _rotationDeg = 0;
+            _flipH = _flipV = false;
+            _scale = 1;
+            RestoreOpacity(1);
+            UpdateScaleText();
+            SetPhysicalBounds(position.X, position.Y, original.PixelWidth, original.PixelHeight);
+            _flashStarted = false;
+            ShowPin(transition);
+            if (_opening == null) BeginPinFlash();
+            try { Activate(); } catch { }
         }
 
         // ------------------------------------------------------------------
@@ -522,6 +552,7 @@ namespace DshScreenKit
         private void OnMouseDown(object sender, MouseButtonEventArgs e)
         {
             if (_clickThrough) return;
+            FinishOpening();
             _owner.SelectPin(this);
             if (e.ChangedButton == MouseButton.Middle)
             {
@@ -533,12 +564,14 @@ namespace DshScreenKit
         private void OnMouseWheel(object sender, MouseWheelEventArgs e)
         {
             if (_clickThrough) return;
-            ApplyWheel(e.Delta, (Keyboard.Modifiers & ModifierKeys.Control) != 0);
+            if (!_owner.TryPreviewWheel(e.Delta))
+                ApplyWheel(e.Delta, (Keyboard.Modifiers & ModifierKeys.Control) != 0);
             e.Handled = true;
         }
 
         private void ApplyWheel(int delta, bool ctrl)
         {
+            FinishOpening();
             if (ctrl) AdjustOpacity((delta / 120.0) * OpacityStep);
             else ZoomBy(Math.Pow(ScaleStep, delta / 120.0));
         }
@@ -595,6 +628,7 @@ namespace DshScreenKit
 
         private void FinishZoom()
         {
+            FinishOpening();
             if (!_zooming) return;
             _zooming = false;
             CompositionTarget.Rendering -= OnZoomFrame;
@@ -719,6 +753,7 @@ namespace DshScreenKit
 
         private bool HandleKey(Key key, bool ctrl)
         {
+            FinishOpening();
             if (key == Key.Escape) { _owner.ClosePin(this); return true; }
             if (key == Key.W && ctrl) { _owner.ClosePin(this); return true; }
             if (!ctrl && (key == Key.D1 || key == Key.NumPad1)) { Rotate(true); return true; }

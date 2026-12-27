@@ -36,6 +36,15 @@ namespace DshScreenKit
         internal const RecordingQuality DefaultRecordingQuality = RecordingQuality.High;
         internal const string DefaultPinHotkey = "Alt+W";
         internal const int MaxPinHotkeyLength = 80;
+        internal const string DefaultPinPreviewHotkey = "Alt+E";
+        internal const int MaxPinPreviewHotkeyLength = 80;
+        internal const string DefaultPinPreviewInfo = "index";
+        internal const string DefaultPinPreviewCurves = "0.099,0.768,0.795,0.232|0.315,0,0.088,1";
+        internal const int DefaultPinPreviewPressMs = 40;
+        internal const int MinPinPreviewPressMs = 20, MaxPinPreviewPressMs = 200;
+        internal const int DefaultPinPreviewExpandMs = 100;
+        internal const int MinPinPreviewExpandMs = 50, MaxPinPreviewExpandMs = 500;
+        internal const bool DefaultPinPreviewExpandAuto = false;
         internal const string DefaultPinClickThroughHotkey = "";
         internal const int MaxPinClickThroughHotkeyLength = 80;
         internal const string DefaultPinHistoryRetention = "7d";
@@ -76,6 +85,12 @@ namespace DshScreenKit
         public string RecordingSaveDir = SettingDefaults.DefaultRecordingSaveDir;
         public RecordingQuality DefaultRecordingQuality = SettingDefaults.DefaultRecordingQuality;
         public string PinHotkey = SettingDefaults.DefaultPinHotkey;
+        public string PinPreviewHotkey = SettingDefaults.DefaultPinPreviewHotkey;
+        public string PinPreviewInfo = SettingDefaults.DefaultPinPreviewInfo;
+        public string PinPreviewCurves = SettingDefaults.DefaultPinPreviewCurves;
+        public int PinPreviewPressMs = SettingDefaults.DefaultPinPreviewPressMs;
+        public int PinPreviewExpandMs = SettingDefaults.DefaultPinPreviewExpandMs;
+        public bool PinPreviewExpandAuto = SettingDefaults.DefaultPinPreviewExpandAuto;
         public string PinClickThroughHotkey = SettingDefaults.DefaultPinClickThroughHotkey;
         public string PinHistoryRetention = SettingDefaults.DefaultPinHistoryRetention;
 
@@ -86,6 +101,7 @@ namespace DshScreenKit
                 case "hotkey": return Enabled;
                 case "screenshotHotkey": return ScreenshotEnabled;
                 case "pinHotkey": return ScreenshotEnabled;
+                case "pinPreviewHotkey": return ScreenshotEnabled;
                 case "pinClickThroughHotkey": return ScreenshotEnabled;
                 case "recordingHotkey": return ScreenshotEnabled;
                 default: return false;
@@ -120,6 +136,12 @@ namespace DshScreenKit
                 case "original": target.DefaultRecordingQuality = RecordingQuality.Original; break;
             }
             ReadText(cfg, "pinHotkey", ref target.PinHotkey, SettingDefaults.MaxPinHotkeyLength, false);
+            ReadText(cfg, "pinPreviewHotkey", ref target.PinPreviewHotkey, SettingDefaults.MaxPinPreviewHotkeyLength, false);
+            ReadChoice(cfg, "pinPreviewInfo", ref target.PinPreviewInfo, "none", "index", "index-time");
+            ReadPinPreviewCurves(cfg, "pinPreviewCurves", ref target.PinPreviewCurves);
+            ReadNumber(cfg, "pinPreviewPressMs", ref target.PinPreviewPressMs, SettingDefaults.MinPinPreviewPressMs, SettingDefaults.MaxPinPreviewPressMs);
+            ReadNumber(cfg, "pinPreviewExpandMs", ref target.PinPreviewExpandMs, SettingDefaults.MinPinPreviewExpandMs, SettingDefaults.MaxPinPreviewExpandMs);
+            ReadFlag(cfg, "pinPreviewExpandAuto", ref target.PinPreviewExpandAuto);
             ReadText(cfg, "pinClickThroughHotkey", ref target.PinClickThroughHotkey, SettingDefaults.MaxPinClickThroughHotkeyLength, false);
             ReadChoice(cfg, "pinHistoryRetention", ref target.PinHistoryRetention, "1d", "3d", "7d", "1m", "forever");
         }
@@ -181,7 +203,7 @@ namespace DshScreenKit
     internal static class BridgeProtocol
     {
         internal const int Version = 2;
-        internal static readonly string[] Capabilities = { "hotkeys", "selection-policy", "list-programs", "translation-patches" };
+        internal static readonly string[] Capabilities = { "hotkeys", "selection-policy", "list-programs", "translation-patches", "pin-preview" };
     }
 
     internal static class PolicyDefaults

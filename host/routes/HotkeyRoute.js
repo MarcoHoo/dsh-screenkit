@@ -8,7 +8,7 @@ const fields = new Set(HOTKEY_FIELDS)
 const states = new Set(['registered', 'disabled', 'unset', 'paused', 'duplicate', 'occupied', 'invalid', 'failed'])
 const reply = (value, status = 200) => Response.json(value, { status, headers: { 'cache-control': 'no-store' } })
 
-export function createHotkeyChannel(send, restartExhausted = () => false) {
+export function createHotkeyChannel(send, restartExhausted = () => false, supportsPreview = () => true) {
   let revision = 0
   let snapshot = null
   let listener = null
@@ -87,7 +87,11 @@ export function createHotkeyChannel(send, restartExhausted = () => false) {
         }
         return
       }
-      if (message.revision !== revision || !Array.isArray(message.items) || message.items.length !== fields.size) return
+      if (message.revision !== revision || !Array.isArray(message.items)) return
+      // Older helpers still send complete five-shortcut snapshots. Never
+      // mistake an incomplete response from a preview-capable helper for one.
+      const legacy = supportsPreview() === false && !message.items.some(item => item?.field === 'pinPreviewHotkey')
+      if (message.items.length !== (legacy ? fields.size - 1 : fields.size)) return
       const items = []
       for (const entry of message.items) {
         if (!fields.has(entry?.field) || items.some(item => item.field === entry.field) || !states.has(entry.status)

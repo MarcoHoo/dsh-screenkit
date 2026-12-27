@@ -142,6 +142,7 @@ namespace DshScreenKit
             var started = System.Diagnostics.Stopwatch.StartNew();
             try
             {
+                if (_pins != null) _pins.ClosePreview();
                 _previousForeground = Native.GetForegroundWindow();
                 Recording.DismissResult();
                 _session.Begin();

@@ -2,11 +2,13 @@ import { h } from '../react.js'
 import { SETTINGS } from '../../config/settings.js'
 import { SCREENSHOT_TEXT_FONT_FAMILIES, SCREENSHOT_TEXT_FONT_FAMILY_OPTIONS } from '../fonts.js'
 import { DraftRow } from '../components/DraftRow.js'
+import { PinCurveEditor } from '../components/PinCurveEditor.js'
 import { SelectRow } from '../components/SelectRow.js'
+import { SegmentedRow } from '../components/SegmentedRow.js'
 import { Switch } from '../components/Switch.js'
 import { PinSettings } from './PinSettings.js'
 
-export function ScreenshotSettings({ value, t, disabled, setField, commitInteger, hotkeyRow, directories, retention }) {
+export function ScreenshotSettings({ value, t, disabled, setField, setFields, commitInteger, hotkeyRow, directories, retention }) {
   const screenshotTextFontOptions = SCREENSHOT_TEXT_FONT_FAMILIES.includes(value.screenshotTextFontFamily)
     ? SCREENSHOT_TEXT_FONT_FAMILY_OPTIONS
     : [{ value: value.screenshotTextFontFamily, label: value.screenshotTextFontFamily }, ...SCREENSHOT_TEXT_FONT_FAMILY_OPTIONS]
@@ -19,6 +21,16 @@ export function ScreenshotSettings({ value, t, disabled, setField, commitInteger
       }),
       hotkeyRow('screenshotHotkey', t('screenshotHotkeyHint')),
       hotkeyRow('pinHotkey', t('pinHotkeyHint')),
+      hotkeyRow('pinPreviewHotkey', t('pinPreviewHotkeyHint')),
+      h(SegmentedRow, {
+        label: t('pinPreviewInfoLabel'), hint: t('pinPreviewInfoHint'), value: value.pinPreviewInfo, disabled,
+        options: [
+          { value: 'none', label: t('pinPreviewInfoNone') },
+          { value: 'index', label: t('pinPreviewInfoIndex') },
+          { value: 'index-time', label: t('pinPreviewInfoTime') },
+        ],
+        onChange: next => { void setField('pinPreviewInfo', next) },
+      }),
       hotkeyRow('pinClickThroughHotkey', t('pinClickThroughHotkeyHint')),
       h(Switch, {
         label: t('screenshotAutoCopyLabel'), hint: t('screenshotAutoCopyHint'), checked: value.screenshotAutoCopy, disabled,
@@ -41,5 +53,6 @@ export function ScreenshotSettings({ value, t, disabled, setField, commitInteger
         value: value.screenshotTextFontFamily, options: screenshotTextFontOptions, disabled,
         onChange: (next) => { void setField('screenshotTextFontFamily', next) },
       }),
-      h(PinSettings, { value, disabled, t, directories, retention })))
+      h(PinSettings, { value, disabled, t, directories, retention })),
+    h(PinCurveEditor, { value, disabled, t, setFields }))
 }

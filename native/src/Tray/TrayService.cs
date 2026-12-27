@@ -103,6 +103,7 @@ namespace DshScreenKit
                 case "screenshotHotkey": return UiText.T("groupScreenshot");
                 case "recordingHotkey": return UiText.Rec("record");
                 case "pinHotkey": return UiText.T("pinImage");
+                case "pinPreviewHotkey": return PinPreviewController.Caption;
                 default: return UiText.T("clickThrough");
             }
         }

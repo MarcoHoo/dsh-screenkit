@@ -1,6 +1,6 @@
 # Translate, Screenshot & Record · dsh-screenkit
 
-**English** · [简体中文](README.zh.md) · **v1.3.7** · [Changelog](CHANGELOG.md) · [Settings](#settings) · [Troubleshooting](#troubleshooting)
+**English** · [简体中文](README.zh.md) · **v1.3.8** · [Changelog](CHANGELOG.md) · [Settings](#settings) · [Troubleshooting](#troubleshooting)
 
 **Translate selected text, take screenshots and record your screen** with one DeepSeek Harness (DSH) plugin for Windows. Select text to translate it, copy the original or review your history. The interface and translation targets support 66 languages and regional variants. Press `Alt+Q` to capture, annotate and pin screenshots, or `Alt+R` to select an area for an MP4 video or animated GIF.
 
@@ -12,13 +12,14 @@ Translation uses the model configured in DSH. Screenshots, pinned images, record
 | [Capture and annotate a region](#capture-and-annotate) | Press `Alt+Q` and drag. Press `Enter` to copy or `Ctrl+S` to save a PNG |
 | [Keep a screenshot on screen](#pin-images) | With a region selected, press `Alt+W` or `Ctrl+T`, click the pin button or middle-click |
 | [Bring back a pin or screenshot](#restore-an-image) | Outside the screenshot editor, press `Alt+W` once per image |
+| [Browse screenshot history](#screenshot-preview) | Press `Alt+E`, scroll to select an image and press `Enter` to pin it |
 | Pin the clipboard image immediately | Right-click the tray icon and choose **Pin image from clipboard** |
 | [Record MP4 or GIF](#screen-recording) | Press `Alt+R`, select an area and click the triangle. Press `Alt+R` again to stop and save |
 
 ## Installation
 
 1. Use Windows 10/11 x64 with .NET Framework 4.8 and a DSH version compatible with `^0.3.0-rc.2 || ^0.4.0-alpha.1`.
-2. Download and extract the [complete v1.3.7 plugin ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.7/dsh-screenkit-v1.3.7.zip). In DSH, open **Plugins → Add plugin** and select the extracted `dsh-screenkit` folder containing `package.json` and `cordis.patch.yml`.
+2. Download and extract the [complete v1.3.8 plugin ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.8/dsh-screenkit-v1.3.8.zip). In DSH, open **Plugins → Add plugin** and select the extracted `dsh-screenkit` folder containing `package.json` and `cordis.patch.yml`.
 3. Enable **Translate, Screenshot & Record**. The archive includes the Windows helper. DSH starts it automatically and a tray icon appears when it is ready.
 
 The plugin ID, the folder inside the ZIP and the default data folder are all named `dsh-screenkit`. The Windows helper is `native\dsh-screenkit.exe`.
@@ -186,6 +187,38 @@ Each pin returns at **100% zoom**, centered on the pointer when you press the sh
 - After the helper restarts, recall begins with the newest screenshot on disk.
 - Once history runs out, press `Alt+W` to pin the clipboard image near the pointer. To skip history entirely, choose **Pin image from clipboard** from the tray.
 
+#### Screenshot preview
+
+Move the pointer to the monitor you want to use and press `Alt+E`. The preview stays inside that monitor's work area. The first time you open it, the newest screenshot is selected with nothing above it. Older captures appear below it, including images already pinned to the desktop.
+
+![The three preview info options, with the full number, total and time beside a tall capture](docs/screenshots/pin-preview-en.png)
+
+| Action | Result |
+| --- | --- |
+| Scroll, drag vertically or press `↑` / `↓` | Change the selection. Scroll down to see older captures |
+| Click a neighbouring image | Move it into the selected position |
+| Click the selected image or press `Enter` | Pin the original at 100%. An existing pin reappears at the new location without creating a second copy |
+| Press `Esc`, right-click, click empty space or click outside | Close the preview and remember the current selection without pinning it |
+
+The rounded blue outline marks the selection. Previews keep the original aspect ratio. Rounding affects only the preview. Under **Settings → Screenshot → Screenshot preview info**, choose **Hide**, **Number only** (the default) or **Number and time**. The number includes the total, so `2 / 18` means the second of 18 captures. When you choose to show the time, it stays visible for every selection. If the label does not fit on the image, it moves outside in full.
+
+Press `Alt+E` again to return to the image with the blue outline when you closed the preview, even if you didn't pin it. The selection survives a DSH restart and follows the same image as newer captures change its number. Changing the history folder or deleting that image returns the selection to the newest capture.
+
+The selected thumbnail shrinks slightly on mouse-down or `Enter`, then expands into a full-size pin. You can scroll to zoom or drag the pin during the transition. If Windows animations are disabled, the pin appears immediately. Pinning it again restores its original orientation, 100% scale and full opacity, and turns off click-through.
+
+Expand **Preview to pin** at the bottom of the screenshot settings to adjust the **Press** and **Expand** curves separately. Time runs left to right and animation progress increases upwards. A steeper start makes the movement quicker at first. Drag the blue and orange handles or enter coordinates between 0 and 1. Releasing a handle saves the curve and replays the sample. The next click or `Enter` uses the new timing.
+
+Use the **Duration** slider or enter whole milliseconds. Pressing Enter or leaving the field brings an out-of-range number to the nearest limit.
+
+| Phase | Range | Default |
+|---|---|---|
+| Press | 20–200 ms | 40 ms, always shrinking to 95.5% |
+| Expand | 50–500 ms | Fixed at 100 ms |
+
+Select **Auto** to vary the expansion time from 190 to 280 ms with the zoom ratio. Select it again to recall the last fixed duration. The approximate 233 ms shown in automatic mode is for the sample image. Choose **0.25×** to slow down the sample only. **Reset both** restores the original durations and curves.
+
+![Preview to pin settings with the expansion curve and a replayable sample](docs/screenshots/pin-curves-en.png)
+
 ## Screen recording
 
 Press `Alt+R` and drag to select an area. Release the mouse to open the **Video** toolbar. Recording waits until you click the triangle. You can also start with `Alt+Q` and switch to **Video** without changing the selection. The area can span adjacent monitors if every pixel is on a display.
@@ -237,6 +270,8 @@ Open **Plugins → Installed → Translate, Screenshot & Record** in DSH. Below 
 | --- | --- |
 | Enable screenshots and pinning | On. Turning it off unregisters the relevant hotkeys and closes all pins. Files on disk keep their retention settings |
 | Screenshot hotkey, Pin hotkey | `Alt+Q` and `Alt+W`. Clear either shortcut to use the tray instead |
+| Screenshot preview hotkey | `Alt+E`. Remap or clear it independently of `Alt+W` |
+| Screenshot preview info | Defaults to **Number only**, including the total. You can hide the label or include the capture time |
 | Click-through toggle hotkey | Unset. Toggles the pin under the pointer or restores clicks on all pins if none is underneath |
 | Copy to clipboard on completion | On. Turn off to save PNGs without copying. Explicit copy commands still work |
 | Initial stroke width | 1–24 px, default 6 px. Also sets the initial mosaic size, blur strength and eraser width |
@@ -251,7 +286,7 @@ Open **Plugins → Installed → Translate, Screenshot & Record** in DSH. Below 
 
 ### Entering shortcuts and resolving conflicts
 
-Click a shortcut field and press the combination. Press `Enter` or leave the field to save. Press `Esc` to cancel, or `Backspace` or `Delete` to clear the draft. The **×** button removes the binding immediately. If another application captures the keystroke, select **Aa** to type a combination such as `Ctrl+Alt+Q`. **Restore default shortcuts** resets all five bindings in one operation, including clearing the optional click-through shortcut. Other preferences stay unchanged.
+Click a shortcut field and press the combination. Press `Enter` or leave the field to save. Press `Esc` to cancel, or `Backspace` or `Delete` to clear the draft. The **×** button removes the binding immediately. If another application captures the keystroke, select **Aa** to type a combination such as `Ctrl+Alt+Q`. **Restore default shortcuts** resets all six bindings in one operation, including clearing the optional click-through shortcut. Other preferences stay unchanged.
 
 - **Duplicate**. The editor identifies the other action and rejects the edit. Modifier order, case and aliases are normalized.
 - **In use by Windows or another app**. The editor shows the requested shortcut and any previous shortcut that still works. Use **Undo** to restore the previous setting, or release the combination in the other app and select **Retry**.
@@ -265,6 +300,7 @@ Click a shortcut field and press the combination. Press `Enter` or leave the fie
 | --- | --- | --- |
 | Translation history | `%LOCALAPPDATA%\dsh-screenkit\history.json` | Up to 100 entries with source, translation, target, model and time. Retranslating the same text updates the entry and moves it to the top. Hover over a title and click the trash icon to delete it immediately |
 | Screenshot history | `%LOCALAPPDATA%\dsh-screenkit\pin-history\` | Completed screenshots are saved as timestamped PNGs. Pins without an existing history file, such as clipboard images, are also saved when closed individually |
+| Screenshot preview position | `%LOCALAPPDATA%\dsh-screenkit\pin-preview.position` | Stores only a hash of the last selected path for restoring the selection after a restart. Contains no image or readable path. Changing the history folder clears it |
 | Screen recordings | `%LOCALAPPDATA%\dsh-screenkit\Recordings\` | MP4 and GIF files are independent of screenshot history retention |
 | Unresolved shortcut changes | `%LOCALAPPDATA%\dsh-screenkit\hotkey-fallbacks.json` | Stores the requested and active combinations only for failed replacements with a working fallback. On restart the requested key takes priority, with the previous key used if still available. Resolving, clearing or disabling the binding removes the entry |
 | Logs | `helper.log` and `host.log` in `%LOCALAPPDATA%\dsh-screenkit\` | Used to diagnose hotkeys, selection capture and model calls. Selected text, translations and prompts are excluded |

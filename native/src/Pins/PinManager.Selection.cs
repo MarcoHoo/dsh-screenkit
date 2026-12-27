@@ -14,6 +14,11 @@ namespace DshScreenKit
         /// <summary>Global mouse-down: the pin under the cursor is selected, any other click clears selection.</summary>
         public void HandlePinMouseDown(int x, int y)
         {
+            if (_preview != null)
+            {
+                if (_preview.Contains(x, y)) return;
+                ClosePreview();
+            }
             for (int i = _pins.Count - 1; i >= 0; i--)
             {
                 PinWindow pin = _pins[i];

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Translate, Screenshot & Record",
-    "description": "Translate selected text, take screenshots and record your screen in one plugin. Select text to translate it, copy the original or review your history. Supports 66 languages and regional variants. Press Alt+Q to capture a region and add arrows, text, mosaic or blur. Press Alt+W to pin the selection to your desktop or bring back earlier screenshots. Keep multiple images on top, zoom smoothly and let clicks pass through. Screenshots and history stay on your device. For Windows 10/11 x64."
+    "description": "Translate selected text, take screenshots and record your screen in one plugin. Select text to translate it, copy the original or review your history. Supports 66 languages and regional variants. Press Alt+Q to capture a region and add arrows, text, mosaic or blur. Press Alt+W to pin or restore an image, or Alt+E to browse screenshot history. Keep multiple images on top, zoom smoothly and let clicks pass through. Screenshots and history stay on your device. For Windows 10/11 x64."
   }
 }

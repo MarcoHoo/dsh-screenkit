@@ -22,7 +22,7 @@ function emitField(key, declarations, fields, apply) {
   fields.push(`        public ${kind} ${field} = SettingDefaults.Default${name};`)
 
   const args = `cfg, ${quote(key)}, ref target.${field}`
-  if (key === 'uiLanguage' || key === 'targetLanguage') {
+  if (key === 'uiLanguage' || key === 'targetLanguage' || key === 'pinPreviewCurves') {
     apply.push(`            Read${name}(${args});`)
   } else if (type === 'boolean') {
     apply.push(`            ReadFlag(${args});`)

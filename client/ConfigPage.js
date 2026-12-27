@@ -41,7 +41,7 @@ export function ConfigPage({ configForm: form, view }) {
     error ? h('div', { className: 'dsh-screenkit-error', role: 'alert' }, h(AlertIcon), h('span', null, t(error))) : null,
     disabled ? h('div', { className: 'dsh-screenkit-error', role: 'status' }, h(AlertIcon), h('span', null, t('readOnly'))) : null,
     h(TranslationSettings, { ...common, code, commitInteger, hotkeyRow }),
-    h(ScreenshotSettings, { ...common, commitInteger, hotkeyRow, directories, retention }),
+    h(ScreenshotSettings, { ...common, setFields: config.setFields, commitInteger, hotkeyRow, directories, retention }),
     h(RecordingSettings, { ...common, recording, hotkeyRow, directories }),
     retention.dialog,
     h('div', { className: 'dsh-screenkit-foot' }, t('footer')))

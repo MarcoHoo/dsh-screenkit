@@ -57,9 +57,9 @@
 
 ### 可直接粘贴的申请文案
 
-> 既能划词翻译，又能截图，还能录屏的三合一插件！！！选中文字即可翻译、复制原文或回看历史，支持 66 种语言及地区版本。按 Alt+Q 截图，添加箭头、文字、马赛克或模糊。按 Alt+W 将选区贴到桌面或找回历史截图。支持多张置顶贴图、平滑缩放和鼠标穿透。截图与历史保存在本机。适用于 Windows 10/11 x64。
+> 既能划词翻译，又能截图，还能录屏的三合一插件！！！选中文字即可翻译、复制原文或回看历史，支持 66 种语言及地区版本。按 Alt+Q 截图，添加箭头、文字、马赛克或模糊。按 Alt+W 贴图或逐张找回截图，按 Alt+E 浏览全部历史截图。支持多张置顶贴图、平滑缩放和鼠标穿透。截图与历史保存在本机。适用于 Windows 10/11 x64。
 
-> Translate selected text, take screenshots and record your screen in one plugin. Select text to translate it, copy the original or review your history. Supports 66 languages and regional variants. Press Alt+Q to capture a region and add arrows, text, mosaic or blur. Press Alt+W to pin the selection to your desktop or bring back earlier screenshots. Keep multiple images on top, zoom smoothly and let clicks pass through. Screenshots and history stay on your device. For Windows 10/11 x64.
+> Translate selected text, take screenshots and record your screen in one plugin. Select text to translate it, copy the original or review your history. Supports 66 languages and regional variants. Press Alt+Q to capture a region and add arrows, text, mosaic or blur. Press Alt+W to pin or restore an image, or Alt+E to browse screenshot history. Keep multiple images on top, zoom smoothly and let clicks pass through. Screenshots and history stay on your device. For Windows 10/11 x64.
 
 ### 补充信息模板
 
@@ -70,7 +70,7 @@
 | English title | Translate, Screenshot & Record |
 | Repository | [MarcoHoo/dsh-screenkit](https://github.com/MarcoHoo/dsh-screenkit) |
 | 版本 | 取自本次发布标签对应的 `package.json` 中的 `version` |
-| 固定提交 | 使用 `git rev-parse 'v1.3.7^{}'` 获取完整 40 位提交 SHA，后续发布请替换为相应标签 |
+| 固定提交 | 使用 `git rev-parse 'v1.3.8^{}'` 获取完整 40 位提交 SHA，后续发布请替换为相应标签 |
 | License | MIT + NO CLAUDE License (MITNC-1.0) |
 | DSH | `^0.3.0-rc.2 \|\| ^0.4.0-alpha.1` |
 | 平台 | Windows 10/11 x64，.NET Framework 4.8 |
