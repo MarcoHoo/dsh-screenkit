@@ -1,4 +1,5 @@
-import { h, useEffect, useRef, useState } from '../react.js'
+import { h, useRef, useState } from '../react.js'
+import { useAnimationSettings } from '../hooks/useAnimationSettings.js'
 import { parseCurves } from '../../config/preview-curves.js'
 import { DEFAULTS } from '../../config/settings.js'
 import { ChevronRight } from './Icons.js'
@@ -90,37 +91,13 @@ function Coordinate({ name, value, onChange, disabled }) {
 
 export function PinCurveEditor({ value, disabled, t, setFields }) {
   const [phase, setPhase] = useState(1)
-  const [local, setLocal] = useState(null)
-  const [draft, setDraft] = useState(null)
-  const [replay, setReplay] = useState(0)
-  const saving = useRef(false)
-  const pending = useRef(null)
+  const { settings, change, replay } = useAnimationSettings(value, disabled, setFields)
   const marker = useRef(null)
-  const settings = { ...value, ...local, ...draft }
   const { pinPreviewPressMs: pressMs, pinPreviewExpandAuto: auto } = settings
   const expandMs = auto ? SAMPLE_EXPAND_MS : settings.pinPreviewExpandMs
   const curves = parseCurves(settings.pinPreviewCurves)
   const points = curves[phase]
   const labels = [t('pinCurvePress'), t('pinCurveExpand')]
-  // A drag updates the readout locally. Merge pending fields so rapid edits
-  // in different phases survive even while a previous host write is in flight.
-  async function change(next, commit = true) {
-    if (disabled) return
-    if (!commit) { setDraft(next); return }
-    setDraft(null)
-    setLocal(current => ({ ...current, ...next }))
-    setReplay(n => n + 1)
-    pending.current = { ...pending.current, ...next }
-    if (saving.current) return
-    saving.current = true
-    while (pending.current !== null) {
-      const current = pending.current
-      pending.current = null
-      await setFields(current)
-    }
-    saving.current = false
-    setLocal(null)
-  }
   function update(next, commit = true) {
     const encoded = curves.map((pair, i) => (i === phase ? next : pair).join(',')).join('|')
     void change({ pinPreviewCurves: encoded }, commit)
@@ -138,13 +115,6 @@ export function PinCurveEditor({ value, disabled, t, setFields }) {
     marker.current.setAttribute('cx', x(time))
     marker.current.setAttribute('cy', y(progress))
   }
-  useEffect(() => {
-    if (disabled) {
-      pending.current = null
-      setDraft(null)
-      setLocal(null)
-    }
-  }, [disabled])
   return h('details', { className: 'dsh-screenkit-advanced dsh-screenkit-curves' },
     h('summary', null,
       h('span', { className: 'dsh-screenkit-advancedArrow' }, h(ChevronRight)),

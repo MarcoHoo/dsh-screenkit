@@ -55,6 +55,7 @@ namespace DshScreenKit
             ResetStatus();
             if (video)
             {
+                DeselectAnnotation();
                 _draftTool = _tool;
                 _draftSelection = _selection;
                 _tool = ScreenshotTool.None;

@@ -24,7 +24,7 @@ namespace DshScreenKit
         private readonly DispatcherTimer _notice = new DispatcherTimer();
         private readonly Func<int, Size> _size;
         private List<PinPreviewItem> _items;
-        private bool _closed, _confirming, _rendering, _pressed, _dragging;
+        private bool _closed, _confirming, _rendering, _pressed, _dragging, _dismissing;
         private Point _pressPoint;
         private PinPreviewItem _pressItem;
         private double _pressPosition;
@@ -37,6 +37,7 @@ namespace DshScreenKit
         internal readonly Native.RECT Work;
         internal event Action<PinPreviewController, PinPreviewItem> Confirmed;
         internal event Action<PinPreviewController> Closed;
+        internal Func<PinPreviewWindow, bool, bool> PlayDissolve;
         internal string SelectedPath { get; private set; }
         internal CancellationToken Stop { get { return _stop.Token; } }
         internal bool Contains(int x, int y) { return _window.BoundsPx.Contains(x, y); }
@@ -54,6 +55,7 @@ namespace DshScreenKit
             _size = i => _loader.SizeOf(_items[i]);
             _window = new PinPreviewWindow(bounds, _layout, i => _loader.ImageOf(_items[i]));
             _window.PreviewKeyDown += KeyDown;
+            _window.DismissRequested += Dismiss;
             _window.WheelInput += Scroll;
             _window.PreviewMouseWheel += delegate(object sender, MouseWheelEventArgs e) {
                 e.Handled = true;
@@ -65,7 +67,7 @@ namespace DshScreenKit
             _window.LostMouseCapture += delegate { if (_pressed) EndDrag(true); };
             _window.PreviewMouseRightButtonDown += delegate(object sender, MouseButtonEventArgs e) {
                 e.Handled = true;
-                Close();
+                Dismiss();
             };
             _window.Closed += delegate { Cleanup(); };
             _notice.Tick += delegate {
@@ -206,7 +208,7 @@ namespace DshScreenKit
         private void KeyDown(object sender, KeyEventArgs e)
         {
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
-            if (key == Key.Escape) { e.Handled = true; Close(); return; }
+            if (key == Key.Escape) { e.Handled = true; Dismiss(); return; }
             if (_pressed) return;
             if (key == Key.Enter && Ready)
             {
@@ -279,7 +281,7 @@ namespace DshScreenKit
             bool dragged = _dragging;
             EndDrag();
             if (dragged || !Ready) return;
-            if (_pressItem == null) { Close(); return; }
+            if (_pressItem == null) { Dismiss(); return; }
             int index = _layout.HitTest(_window.CursorPoint(e));
             if (index < 0 || _items[index] != _pressItem) { CancelPress(); return; }
             if (index == _motion.Selected) Confirm();
@@ -331,10 +333,19 @@ namespace DshScreenKit
                     if (tile.Index != _motion.Selected) continue;
                     var from = _window.BeginTransfer(tile.Bounds);
                     double radius = tile.CornerRadius(_layout.Scale) * from.Width / tile.Bounds.Width;
+                    Action<double> fade = FadeGallery;
+                    if (PlayDissolve != null && PlayDissolve(_window, true))
+                    {
+                        fade = null;
+                        Close();
+                    }
                     return new PinPreviewTransition(from, destination, radius, tile.Opacity * _window.TransferOpacity,
-                        FadeGallery, _window.Timing);
+                        fade, _window.Timing);
                 }
             }
+            // The effect can be enabled separately in a reduced-motion session.
+            // Keep the original's instant placement in that case.
+            if (!_closed && PlayDissolve != null) PlayDissolve(_window, true);
             Close();
             return null;
         }
@@ -344,6 +355,16 @@ namespace DshScreenKit
             if (_closed) return;
             if (opacity <= 0) Close();
             else _window.FadeGallery(opacity);
+        }
+
+        // Only an explicit dismissal gets particles. A re-open, display
+        // change, screenshot, error or shutdown must close immediately.
+        internal void Dismiss()
+        {
+            if (_closed || _dismissing || _window.Transferring) return;
+            _dismissing = true;
+            try { if (PlayDissolve != null) PlayDissolve(_window, false); }
+            finally { Close(); }
         }
 
         internal void Close()

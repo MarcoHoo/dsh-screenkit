@@ -14,6 +14,8 @@ using System.Windows.Media.Imaging;
 
 namespace DshScreenKit
 {
+    internal enum PinExit { Normal, Recycling, Deleted, Cleanup }
+
     internal sealed partial class PinWindow : Window
     {
         private readonly PinManager _owner;
@@ -74,6 +76,8 @@ namespace DshScreenKit
         public int Id { get; private set; }
         public string PinSource { get; private set; }
         internal PinHistoryTicket HistoryTicket { get; set; }
+        internal PinExit Exit { get; set; }
+        internal bool DeletePending { get { return Exit == PinExit.Recycling; } }
         public string HistoryFilePath
         {
             get { return HistoryTicket != null ? HistoryTicket.Path : null; }
@@ -190,6 +194,12 @@ namespace DshScreenKit
 
             BuildContextMenu();
             SetPhysicalBounds(_leftPx, _topPx, _widthPx, _heightPx, true);
+        }
+
+        protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+        {
+            base.OnClosing(e);
+            if (!e.Cancel) _owner.OnPinClosing(this, e);
         }
 
         private static double Clamp(double v, double min, double max)
@@ -753,9 +763,9 @@ namespace DshScreenKit
 
         private bool HandleKey(Key key, bool ctrl)
         {
-            FinishOpening();
             if (key == Key.Escape) { _owner.ClosePin(this); return true; }
             if (key == Key.W && ctrl) { _owner.ClosePin(this); return true; }
+            FinishOpening();
             if (!ctrl && (key == Key.D1 || key == Key.NumPad1)) { Rotate(true); return true; }
             if (!ctrl && (key == Key.D2 || key == Key.NumPad2)) { Rotate(false); return true; }
             if (!ctrl && (key == Key.D3 || key == Key.NumPad3)) { Flip(true); return true; }
@@ -795,6 +805,8 @@ namespace DshScreenKit
             _clickThroughItem = new MenuItem(); _clickThroughItem.Header = UiText.T("clickThrough");
             _clickThroughItem.IsCheckable = true;
             _clickThroughItem.Click += delegate { SetClickThrough(!_clickThrough); };
+            var delete = new MenuItem { Header = UiText.T("deletePin") };
+            delete.Click += delegate { _owner.DeletePin(this); };
             MenuItem close = new MenuItem(); close.Header = UiText.T("close");
             close.Click += delegate { _owner.ClosePin(this); };
             cm.Items.Add(copy);
@@ -802,8 +814,13 @@ namespace DshScreenKit
             cm.Items.Add(new Separator());
             cm.Items.Add(_clickThroughItem);
             cm.Items.Add(new Separator());
+            cm.Items.Add(delete);
             cm.Items.Add(close);
-            cm.Opened += delegate { if (_clickThroughItem != null) _clickThroughItem.IsChecked = _clickThrough; };
+            cm.Opened += delegate {
+                _clickThroughItem.IsChecked = _clickThrough;
+                delete.IsEnabled = Exit == PinExit.Normal;
+                close.IsEnabled = !DeletePending;
+            };
             _root.ContextMenu = cm;
         }
     }

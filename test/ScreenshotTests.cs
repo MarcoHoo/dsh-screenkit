@@ -53,6 +53,12 @@ namespace DshScreenKit
                     app.Shutdown();
                     return 0;
                 }
+                if (Environment.GetEnvironmentVariable("DSH_TEST_PIN_RECYCLE") == "1")
+                {
+                    TestPinDeleteMenu();
+                    app.Shutdown();
+                    return 0;
+                }
                 if (Environment.GetEnvironmentVariable("DSH_TEST_PIN_UI") == "1")
                 {
                     TestPinRecallWindows();
@@ -79,7 +85,9 @@ namespace DshScreenKit
                 TestMask(2);
                 TestDetachedCrop();
                 TestOutsideSelection();
+                TestDrawingCursors();
                 TestOverlay();
+                TestAnnotationSelection();
                 TestRedaction();
                 TestRecordingToolbar();
                 TestSwitchGeometry();
@@ -780,6 +788,77 @@ namespace DshScreenKit
             Console.WriteLine("PASS disk, zoomed, reduced and offscreen pins return at 100% on recall");
         }
 
+        private static void ClickPinMenu(PinWindow pin, string label)
+        {
+            var menu = ((Grid)pin.Content).ContextMenu;
+            menu.PlacementTarget = (Grid)pin.Content;
+            menu.IsOpen = true;
+            foreach (object child in menu.Items)
+            {
+                var item = child as MenuItem;
+                if (item == null || (string)item.Header != label) continue;
+                Require(item.IsEnabled, "disabled menu item " + label);
+                menu.IsOpen = false;
+                item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, item));
+                return;
+            }
+            throw new InvalidOperationException("missing pin menu item " + label);
+        }
+
+        // Opt in separately: this sends one synthetic screenshot to the real Recycle Bin.
+        private static void TestPinDeleteMenu()
+        {
+            string language = UiText.Language;
+            string dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "dsh-pin-menu-" + Guid.NewGuid().ToString("N"))).FullName;
+            try
+            {
+                UiText.SetLanguage("zh-CN");
+                var cfg = new HelperConfig { PinSaveDir = dir, PinHistoryRetention = "forever", PinDissolveFollowSystem = false };
+                var image = PinManager.MakeDevPattern(160, 80);
+                int warnings = 0;
+                using (var manager = new PinManager(null, cfg, (title, text) => warnings++, null, null))
+                {
+                    var pin = manager.PinBitmap(image, 50, 50, 1, "screenshot");
+                    string path = manager.SaveScreenshotHistory(image, "test", pin).Result;
+                    string copy = Path.Combine(dir, "saved-as.png");
+                    manager.SavePinTo(pin, copy);
+                    ClickPinMenu(pin, "关闭");
+                    Require(PinPreviewTests.Overlay() != null && !pin.IsVisible, "menu close dissolves the pin");
+                    Require(manager.InspectRecall().Count == 1 && File.Exists(path) && File.Exists(copy), "close keeps history");
+                    manager.PinShortcut.Pressed();
+                    PinHistoryTests.PumpUntil(() => manager.Count == 1);
+                    pin = manager.PinByIndex(0);
+                    using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+                    {
+                        ClickPinMenu(pin, "删除");
+                        pin.DevKey("esc");
+                        Require(pin.IsVisible && pin.DeletePending && PinPreviewTests.Overlay() == null,
+                            "no early close or animation during a recycle request");
+                        PinHistoryTests.PumpUntil(() => warnings == 1);
+                        Require(pin.IsVisible && !pin.DeletePending && File.Exists(path) && PinPreviewTests.Overlay() == null,
+                            "keep locked screenshot open without a dissolve");
+                    }
+                    ClickPinMenu(pin, "删除");
+                    PinHistoryTests.PumpUntil(() => manager.Count == 0 || warnings > 1);
+                    Require(warnings == 1 && !File.Exists(path) && File.Exists(copy) && manager.InspectRecall().Count == 0,
+                        "delete recycles only the pin history file");
+                    Require(PinPreviewTests.Overlay() != null && !pin.IsVisible, "successful recycle starts the pin dissolve");
+                    PinHistoryTests.PumpUntil(() => PinPreviewTests.Overlay() == null);
+                    var clipboard = manager.PinBitmap(image, 50, 50, 1, "clipboard");
+                    ClickPinMenu(clipboard, "删除");
+                    Require(manager.Count == 0 && PinPreviewTests.Overlay() != null && manager.InspectRecall().Count == 0 &&
+                        Directory.GetFiles(dir).Length == 1,
+                        "discard clipboard pin without writing a new history file");
+                    Console.WriteLine("PASS pin menu close, locked file, retry, Save As and clipboard discard. Recycled " + path);
+                }
+            }
+            finally
+            {
+                UiText.SetLanguage(language);
+                Directory.Delete(dir, true);
+            }
+        }
+
         private static void TestPinRecallAfterDeletedHistoryFile()
         {
             string dir = Path.Combine(Path.GetTempPath(), "dsh-pin-delete-" + Guid.NewGuid().ToString("N"));
@@ -982,6 +1061,63 @@ namespace DshScreenKit
             finally { w.CloseSilently(); }
         }
 
+        private static void TestDrawingCursors()
+        {
+            var w = Editor(Pattern());
+            try
+            {
+                Cursor cross = w.Cursor;
+                Require(cross != Cursors.Cross && w.CursorName == "Cross", "adaptive selection cursor");
+                Drag(w, 50, 50, 1100, 680);
+                w.DevPointerMove(400, 300);
+                w.DevActivateTool("pencil");
+                Cursor six = w.Cursor;
+                Require(w.CursorName == "Brush" && six != cross, "round pencil tip");
+                w.DevWheel(1);
+                Cursor seven = w.Cursor;
+                Require(seven != six && w.CurrentWidthPx == 7, "resize tip without pointer movement");
+                w.DevCycleWidth(-1);
+                Require(w.Cursor == six, "reuse a tip at the same width");
+                w.DevPointerDown(400, 300);
+                w.DevPointerMove(500, 300);
+                w.DevWheel(1);
+                Require(w.Cursor == seven, "adjust live brush tip");
+                w.DevPointerUp(600, 300);
+                Require(w.GetAnnotationsCopy()[0].WidthPx == 7 && w.Cursor == Cursors.SizeAll,
+                    "stroke matches tip and remains selectable");
+                w.DevActivateTool("marker");
+                w.DevPointerMove(450, 400);
+                Require(w.Cursor == seven, "marker uses true stroke width");
+                w.DevPointerDown(450, 400);
+                w.DevPointerMove(450, 300);
+                Require(w.Cursor == seven, "keep brush when crossing ink during drawing");
+                w.DevPointerUp(450, 240);
+                w.DevActivateTool("eraser");
+                Require(w.Cursor == seven, "eraser cursor over existing ink");
+                w.DevPointerMove(50, 50);
+                Require(w.Cursor == Cursors.SizeNWSE, "selection handle priority");
+                w.DevPointerMove(300, 200);
+                w.DevActivateTool("rectangle");
+                Require(w.Cursor == cross, "shape crosshair");
+                w.DevActivateTool("text");
+                Cursor text = w.Cursor;
+                Require(w.CursorName == "IBeam" && text != Cursors.IBeam, "adaptive text cursor");
+                w.DevPointerDown(300, 200);
+                w.DevPointerMove(320, 215);
+                Require(w.Cursor == text && w.DevSetTextAndCommit("abc"), "text editing cursor");
+                w.DevActivateTool("pencil");
+                w.DevPointerMove(310, 215);
+                Require(w.Cursor == text, "existing text keeps the editing cursor");
+                w.DevPointerMove(800, 200);
+                w.SetExporting(true);
+                Require(w.Cursor == Cursors.Wait, "export wait cursor");
+                w.SetExporting(false);
+                Require(w.Cursor == seven, "brush restored after export");
+                Console.WriteLine("PASS adaptive cross, text and brush cursors, live width and selection priority");
+            }
+            finally { w.CloseSilently(); }
+        }
+
         private static void TestOverlay()
         {
             var frame = Pattern();
@@ -1018,6 +1154,11 @@ namespace DshScreenKit
                 result = ScreenshotAnnotationRenderer.RenderExport(frame, w.SelectionPx, w.GetAnnotationsCopy());
                 Require(Pixel(result, 70, 120) == Pixel(frame, 220, 290) && Pixel(result, 70, 150) == Colors.Red,
                     "eraser restores source");
+                w.DevActivateTool("line");
+                w.DevPointerMove(220, 290);
+                Require(w.CursorName == "Cross", "erased pixels cannot select the hidden mark");
+                w.DevPointerMove(220, 320);
+                Require(w.CursorName == "SizeAll", "visible part of erased shape is still selectable");
                 w.DevActivateTool("text");
                 Require(w.TextFontFamily == "Segoe UI", "initial text font");
                 w.DevPointerDown(550, 268);
@@ -1246,6 +1387,107 @@ namespace DshScreenKit
             finally { w.CloseSilently(); UiText.SetLanguage(language); }
         }
 
+        private static void TestAnnotationSelection()
+        {
+            var frame = Pattern();
+            var w = Editor(frame);
+            try
+            {
+                Drag(w, 50, 70, 1120, 700);
+                var crop = w.SelectionPx;
+                w.DevActivateTool("rectangle");
+                w.DevToggleShapeFill();
+                Drag(w, 150, 150, 310, 250);
+                Require(w.AnnotationHandleCount == 0 && !w.DevDeleteActive(), "new mark is unselected");
+                Drag(w, 530, 130, 720, 270);
+                w.DevToggleShapeFill();
+                w.DevActivateTool("ellipse");
+                Drag(w, 100, 100, 400, 300);
+                Require(w.AnnotationCount == 3 && w.AnnotationHandleCount == 0, "draw consecutive marks without handles");
+                w.DevPointerMove(190, 180);
+                Require(w.CursorName == "SizeAll" && w.AnnotationHandleCount == 0, "hover through a hollow ellipse");
+                w.DevPointerDown(190, 180);
+                Require(w.AnnotationHandleCount == 8 && w.ToolName == "Rectangle" && w.ShapeFilled, "select an earlier rectangle");
+                w.DevPointerMove(200, 170);
+                w.DevPointerMove(216, 192);
+                w.DevPointerUp(230, 200);
+                var marks = w.GetAnnotationsCopy();
+                Require(marks[0].X1 == 190 && marks[0].Y1 == 170 && marks[1].X1 == 530 &&
+                    marks[2].Kind == ScreenshotTool.Ellipse && w.SelectionPx == crop, "move only the first mark in place");
+                w.DevPointerDown(350, 270);
+                w.DevPointerUp(365, 279);
+                Require(w.GetAnnotationsCopy()[0].X2 == 365, "resize by visible handle without a final mouse move");
+                w.DevUndo();
+                Require(w.GetAnnotationsCopy()[0].X2 == 350 && w.AnnotationHandleCount == 8, "undo only resize");
+                w.DevUndo();
+                Require(w.GetAnnotationsCopy()[0].X1 == 150 && w.RedoCount == 2, "one undo per drag");
+                Drag(w, 630, 180, 630, 180);
+                Require(w.RedoCount == 2 && w.AnnotationHandleCount == 8, "click alone preserves redo");
+                w.DevPointerDown(630, 180);
+                w.DevPointerMove(710, 250);
+                ((UIElement)w.Content).RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0)
+                    { RoutedEvent = UIElement.LostMouseCaptureEvent });
+                Require(w.GetAnnotationsCopy()[1].X1 == 530 && w.RedoCount == 2, "lost capture restores without a history entry");
+                w.DevRedo();
+                w.DevRedo();
+                Require(w.GetAnnotationsCopy()[0].X2 == 365 && w.GetAnnotationsCopy()[1].X1 == 530, "redo the original target");
+                Require(w.DevDeleteActive() && w.AnnotationCount == 2 && w.GetAnnotationsCopy()[1].Kind == ScreenshotTool.Ellipse,
+                    "delete selected middle layer");
+                w.DevUndo();
+                Require(w.GetAnnotationsCopy()[1].X1 == 530 && w.AnnotationHandleCount == 0, "undo deletion in place");
+                w.DevRedo();
+                Require(w.AnnotationCount == 2, "redo deletion");
+                w.DevUndo();
+                Drag(w, 250, 100, 260, 110);
+                Require(!w.CanRedo && w.ActiveAnnotationKind == "Ellipse" && w.GetAnnotationsCopy()[2].X1 == 110,
+                    "move the ellipse by its outline and invalidate redo");
+                Drag(w, 800, 400, 800, 400);
+                Require(w.AnnotationHandleCount == 0 && w.AnnotationCount == 3, "blank click clears handles");
+
+                w.DevActivateTool("arrow");
+                Drag(w, 130, 420, 390, 420);
+                w.DevActivateTool("pencil");
+                Drag(w, 550, 395, 700, 525);
+                Require(w.AnnotationHandleCount == 0, "pen does not auto-select");
+                Drag(w, 250, 420, 275, 465);
+                Require(w.ActiveAnnotationKind == "Arrow" && w.AnnotationHandleCount == 2, "switch from pen to earlier arrow");
+                Drag(w, 415, 465, 430, 480);
+                Require(w.GetAnnotationsCopy()[3].X2 == 430 && w.GetAnnotationsCopy()[3].Y1 == 465, "resize arrow endpoint");
+                Drag(w, 625, 460, 645, 470);
+                Require(w.ActiveAnnotationKind == "Pencil" && w.GetAnnotationsCopy()[4].Points[0].X == 570, "move a freehand stroke");
+                w.DevUndo();
+                Require(w.GetAnnotationsCopy()[4].Points[0].X == 550, "undo stroke move");
+                w.DevActivateTool("text");
+                w.DevPointerDown(800, 170);
+                Require(w.DevSetTextAndCommit("ABC"), "text created");
+                w.DevActivateTool("line");
+                Drag(w, 840, 300, 960, 350);
+                w.DevPointerDown(809, 185);
+                Require(w.TextEditing && w.DevSetTextAndCommit("XYZ"), "edit earlier text from another tool");
+                w.DevUndo();
+                Require(w.GetAnnotationsCopy()[5].Text == "ABC" && w.GetAnnotationsCopy()[6].Kind == ScreenshotTool.Line,
+                    "undo text edit without removing a later stroke");
+                w.DevRedo();
+                Require(w.GetAnnotationsCopy()[5].Text == "XYZ", "redo text replacement");
+                w.DevActivateTool("line");
+                Drag(w, 80, 200, 450, 200);
+                Require(w.AnnotationCount == 8, "draw line across existing marks from an empty point");
+                Drag(w, 220, 200, 220, 200);
+                Require(w.ActiveAnnotationKind == "Line", "top stroke wins at an overlap");
+                Drag(w, 230, 235, 245, 240);
+                Require(w.ActiveAnnotationKind == "Rectangle" && w.GetAnnotationsCopy()[7].Kind == ScreenshotTool.Line,
+                    "choosing an older layer keeps the stroke above it");
+                w.DevUndo();
+                w.DevUndo();
+                Require(w.AnnotationCount == 7 && w.GetAnnotationsCopy()[0].X1 == 190, "undo move then creation");
+                w.DevRedo();
+                w.DevRedo();
+                Require(w.AnnotationCount == 8 && w.GetAnnotationsCopy()[0].X1 == 205, "redo creation then move");
+                Console.WriteLine("PASS explicit annotation selection, cross-tool moves, handles, cancellation, delete and edit history");
+            }
+            finally { w.CloseSilently(); }
+        }
+
         private static void TestRedaction()
         {
             var frame = Pattern();
@@ -1262,6 +1504,9 @@ namespace DshScreenKit
                 Require(edge > 128 && edge < 175 && Pixel(result, 450, 200).R == 0, "blur edge");
                 Drag(w, 1080, 670, 1000, 620);
                 Require(ReferenceEquals(original, mark.GetDrawing(frame)), "resize recalculated blur");
+                Require(w.AnnotationHandleCount == 0, "new redaction is unselected");
+                Drag(w, 450, 300, 450, 300);
+                Require(w.ActiveAnnotationKind == "Blur", "select the redaction before changing strength");
                 w.DevWheel(120);
                 Drawing changed = mark.GetDrawing(frame);
                 Require(mark.WidthPx == 7 && !ReferenceEquals(changed, original), "strength did not invalidate");
@@ -1282,11 +1527,13 @@ namespace DshScreenKit
                 Require(Pixel(result, 516, 200).R == 109 && Pixel(result, 522, 200).R == 109, "mosaic block");
                 Drawing first = mark.GetDrawing(frame);
                 Drag(w, 130, 140, 225, 530);
+                Drag(w, 175, 210, 175, 210);
                 w.DevWheel(120);
                 w.DevToggleVariant();
                 Require(mark.Kind == ScreenshotTool.Mosaic && mark.WidthPx == 7 && ReferenceEquals(first, mark.GetDrawing(frame)),
                     "changing another mark invalidated the first");
                 w.DevUndo();
+                Require(w.GetAnnotationsCopy()[1].Kind == ScreenshotTool.Mosaic, "undo redaction type change");
                 w.DevRedo();
                 Require(w.AnnotationCount == 2 && w.ActiveAnnotationKind == "Blur", "undo/redo");
                 Require(!ReferenceEquals(first, mark.GetDrawing(Pattern())), "drawing reused on different snapshot");

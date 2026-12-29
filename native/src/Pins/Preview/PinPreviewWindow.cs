@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
@@ -21,6 +22,7 @@ namespace DshScreenKit
         internal PinPreviewTiming Timing = PinPreviewTiming.Default;
         internal Task PressFinished { get { return _press == null ? Task.CompletedTask : _press.Task; } }
         internal event Action<int> WheelInput;
+        internal event Action DismissRequested;
         internal bool Transferring { get { return _transferring; } }
         internal double TransferOpacity { get; private set; }
         internal bool Presented { get; private set; }
@@ -47,7 +49,11 @@ namespace DshScreenKit
             Height = bounds.Height / layout.Scale;
             Content = _surface = new Surface(layout, image);
             _surface.RenderTransformOrigin = new Point(layout.X / bounds.Width, layout.Y / bounds.Height);
-            Deactivated += delegate { if (_watchDisplay && !_transferring) Close(); };
+            Deactivated += delegate {
+                if (!_watchDisplay || _transferring) return;
+                if (DismissRequested != null) DismissRequested();
+                else Close();
+            };
         }
 
         internal void ShowPreview()
@@ -155,17 +161,27 @@ namespace DshScreenKit
         // Tiles are already in physical pixels. Apply the entrance zoom around
         // its actual pivot before translating to screen coordinates. Rounding
         // two corners independently would distort very narrow screenshots.
-        internal Rect BeginTransfer(Rect tile)
+        private Matrix EntranceTransform()
         {
-            tile.Transform(_surface.PressTransform.Value);
             var matrix = _surface.RenderTransform.Value;
             var origin = _surface.RenderTransformOrigin;
             var zoom = Matrix.Identity;
             zoom.ScaleAt(matrix.M11, matrix.M22, origin.X * BoundsPx.Width, origin.Y * BoundsPx.Height);
-            tile.Transform(zoom);
+            return zoom;
+        }
+
+        internal PinDissolveScene CaptureDissolve(Native.RECT work, bool pin, int distance)
+        {
+            return Presented ? _surface.CaptureDissolve(work, EntranceTransform(), pin, distance) : null;
+        }
+
+        internal Rect BeginTransfer(Rect tile)
+        {
+            tile.Transform(_surface.PressTransform.Value);
+            tile.Transform(EntranceTransform());
             tile.Offset(BoundsPx.Left, BoundsPx.Top);
             _transferring = true;
-            _surface.RenderTransform = new MatrixTransform(matrix);
+            _surface.RenderTransform = new MatrixTransform(_surface.RenderTransform.Value);
             TransferOpacity = _surface.Opacity;
             _surface.Opacity = TransferOpacity;
             _surface.BeginAnimation(OpacityProperty, null);
@@ -322,8 +338,39 @@ namespace DshScreenKit
             {
                 if (_bounds.Width <= 0 || _bounds.Height <= 0) return;
                 dc.PushTransform(new ScaleTransform(ActualWidth / _bounds.Width, ActualHeight / _bounds.Height));
+                DrawGallery(dc, _transferred, null);
+                dc.Pop();
+            }
+
+            // Reuse the actual drawing commands at the current scroll position.
+            // Do not sample the desktop or re-read images from the history folder.
+            internal PinDissolveScene CaptureDissolve(Native.RECT work, Matrix entrance, bool pin, int distance)
+            {
+                if (_message != null || _count == 0 || Opacity <= 0) return null;
+                var tiles = new List<PinPreviewTile>(_layout.Count);
+                var drawing = new DrawingGroup();
+                using (var dc = drawing.Open())
+                {
+                    dc.PushClip(new RectangleGeometry(new Rect(0, 0, _bounds.Width, _bounds.Height)));
+                    dc.PushOpacity(Opacity);
+                    dc.PushTransform(new MatrixTransform(entrance));
+                    DrawGallery(dc, pin, tiles);
+                }
+                if (tiles.Count == 0 || drawing.Bounds.IsEmpty) return null;
+                for (int i = 0; i < tiles.Count; i++)
+                {
+                    var tile = tiles[i];
+                    tile.Bounds.Transform(entrance);
+                    tiles[i] = tile;
+                }
+                return new PinDissolveScene(drawing, tiles.ToArray(), _selected, pin, _layout.Scale, _bounds, work, distance);
+            }
+
+            private void DrawGallery(DrawingContext dc, bool omitSelected, List<PinPreviewTile> capture)
+            {
                 double labelOpacity = 1;
                 bool labelInside = false;
+                Transform press = PressTransform;
                 if (_message == null)
                 {
                     for (int i = 0; i < _layout.Count; i++)
@@ -333,21 +380,25 @@ namespace DshScreenKit
                         var image = _image(tile.Index);
                         if (tile.Index == _selected)
                         {
-                            if (_transferred) continue;
+                            if (omitSelected) continue;
                             labelOpacity = Math.Max(0, tile.Focus * 2 - 1);
                             labelInside = !_badge.IsEmpty && tile.Bounds.Contains(_badge);
                             PressTransform.CenterX = tile.Bounds.X + tile.Bounds.Width / 2;
                             PressTransform.CenterY = tile.Bounds.Y + tile.Bounds.Height / 2;
-                            dc.PushTransform(PressTransform);
+                            if (capture != null) press = new MatrixTransform(PressTransform.Value);
+                            dc.PushTransform(press);
                             DrawTile(dc, tile, image);
                             dc.Pop();
+                            if (capture != null) tile.Bounds.Transform(PressTransform.Value);
                         }
                         else if (image != null) DrawTile(dc, tile, image);
+                        else continue;
+                        if (capture != null) capture.Add(tile);
                     }
                 }
-                if (!_transferred && !_badge.IsEmpty && labelOpacity > 0)
+                if (!omitSelected && !_badge.IsEmpty && labelOpacity > 0)
                 {
-                    if (labelInside) dc.PushTransform(PressTransform);
+                    if (labelInside) dc.PushTransform(press);
                     dc.PushOpacity(labelOpacity);
                     double radius = 5 * _layout.Scale;
                     dc.DrawRoundedRectangle(_panel, null, _badge, radius, radius);
@@ -355,7 +406,6 @@ namespace DshScreenKit
                     dc.Pop();
                     if (labelInside) dc.Pop();
                 }
-                dc.Pop();
             }
 
             private void DrawTile(DrawingContext dc, PinPreviewTile tile, Brush source)

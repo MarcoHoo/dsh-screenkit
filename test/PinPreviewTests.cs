@@ -13,6 +13,18 @@ namespace DshScreenKit
 {
     internal sealed partial class PinManager
     {
+        internal void OpenForTest()
+        {
+            Native.POINT cursor;
+            if (Native.GetCursorPos(out cursor)) PreviewShortcut.Pressed();
+            else
+            {
+                // An isolated Win32 test desktop has no physical mouse.
+                var area = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea;
+                OpenPreview(new Native.POINT(area.Left + area.Width / 2, area.Top + area.Height / 2));
+            }
+        }
+
         internal string PreviewSelectionForTest
         {
             get { return _preview == null ? null : _preview.SelectedPath; }
@@ -43,6 +55,7 @@ namespace DshScreenKit
             CheckTransition();
             CheckCorners();
             CheckInfo();
+            PinDissolveTests.Run();
             CheckHistory(Directory.CreateDirectory(Path.Combine(root, "preview")).FullName);
         }
 
@@ -326,7 +339,7 @@ namespace DshScreenKit
         // No cursor movement, clipboard writes or keyboard input to other apps.
         private static PinPreviewWindow Open(PinManager manager, string expected)
         {
-            manager.PreviewShortcut.Pressed();
+            manager.OpenForTest();
             var window = Application.Current.Windows.OfType<PinPreviewWindow>().SingleOrDefault();
             Check(window != null && window.IsVisible, "preview window opens");
             PinHistoryTests.PumpUntil(() => window.Presented);
@@ -466,13 +479,253 @@ namespace DshScreenKit
                 " end=" + result + " duration=" + Math.Round(opening.DurationMs) + "ms");
         }
 
+        internal static PinDissolveWindow Overlay()
+        {
+            return Application.Current.Windows.OfType<PinDissolveWindow>().SingleOrDefault();
+        }
+
+        private static int[] ReadOverlay(PinDissolveWindow window)
+        {
+            var bitmap = (BitmapSource)((System.Windows.Controls.Image)window.Content).Source;
+            var pixels = new int[bitmap.PixelWidth * bitmap.PixelHeight];
+            bitmap.CopyPixels(pixels, bitmap.PixelWidth * 4, 0);
+            return pixels;
+        }
+
+        private static void CheckDissolve(string dir, string selected)
+        {
+            var cfg = new HelperConfig {
+                PinSaveDir = dir, PinHistoryRetention = "forever", PinDissolveFollowSystem = false
+            };
+            using (var manager = new PinManager(null, cfg, null, null, null))
+            {
+                manager.ApplyConfig(null);
+                var gallery = Open(manager, selected);
+                gallery.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount)
+                    { RoutedEvent = UIElement.MouseLeaveEvent });
+                Check(gallery.IsVisible && Overlay() == null, "moving away leaves the preview open");
+                var bounds = gallery.BoundsPx;
+                manager.HandlePinMouseDown(bounds.Left - 1, bounds.Top);
+                var overlay = Overlay();
+                Check(!gallery.IsVisible && overlay != null && overlay.IsVisible && !overlay.IsActive &&
+                    manager.Count == 0, "outside click starts a non-activating overlay");
+                var handle = new WindowInteropHelper(overlay).Handle;
+                long flags = Native.WS_EX_TRANSPARENT | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOOLWINDOW;
+                Check((Native.GetWindowLongPtr(handle, Native.GWL_EXSTYLE).ToInt64() & flags) == flags &&
+                    !manager.QueuePreviewWheel(new Native.POINT(bounds.Left + 1, bounds.Top + 1), -120),
+                    "click-through overlay releases the wheel");
+                gallery = Open(manager, selected);
+                Check(!overlay.IsVisible && Overlay() == null, "Alt+E cancels previous dissolve");
+                for (int i = 0; i < 6; i++)
+                {
+                    KeyPress(gallery, Key.Escape);
+                    overlay = Overlay();
+                    Check(overlay != null, "effect on rapid dismissal");
+                    gallery = Open(manager, selected);
+                    Check(!overlay.IsVisible && Overlay() == null, "cancel in-flight field on rapid reopen");
+                }
+                KeyPress(gallery, Key.Escape);
+                Check(Overlay() != null && manager.Count == 0, "Escape dissolves without pinning");
+                var before = cfg.Clone();
+                cfg.PinDissolveEnabled = false;
+                manager.ApplyConfig(before);
+                Check(Overlay() == null, "disabling cancels the effect");
+                gallery = Open(manager, selected);
+                KeyPress(gallery, Key.Escape);
+                Check(!gallery.IsVisible && Overlay() == null, "disabled dismissal");
+                before = cfg.Clone();
+                cfg.PinDissolveEnabled = true;
+                cfg.PinDissolveFollowSystem = true;
+                manager.ApplyConfig(before);
+                gallery = Open(manager, selected);
+                KeyPress(gallery, Key.Escape);
+                Check((Overlay() != null) == SystemParameters.ClientAreaAnimation, "honour Windows animations");
+                before = cfg.Clone();
+                cfg.PinDissolveFollowSystem = false;
+                manager.ApplyConfig(before);
+                gallery = Open(manager, selected);
+                gallery.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Right)
+                    { RoutedEvent = UIElement.PreviewMouseRightButtonDownEvent });
+                Check(Overlay() != null && manager.Count == 0, "right-click dismisses");
+                overlay = Overlay();
+                var initial = ReadOverlay(overlay);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                PinHistoryTests.PumpUntil(() => clock.ElapsedMilliseconds >= 350);
+                var middleFrame = ReadOverlay(overlay);
+                Check(overlay.IsVisible && middleFrame.Any(p => p != 0) && !initial.SequenceEqual(middleFrame),
+                    "native compositor animates before timeout");
+                PinHistoryTests.PumpUntil(() => Overlay() == null);
+                gallery = Open(manager, selected);
+                KeyPress(gallery, Key.Down);
+                PinHistoryTests.PumpUntil(() => manager.PreviewSelectionForTest != selected);
+                string middle = manager.PreviewSelectionForTest;
+                var elapsed = System.Diagnostics.Stopwatch.StartNew();
+                PinHistoryTests.PumpUntil(() => elapsed.ElapsedMilliseconds > 300);
+                Check(Overlay() == null, "browsing never dissolves");
+                KeyPress(gallery, Key.Enter);
+                PinHistoryTests.PumpUntil(() => manager.Count == 1);
+                var pin = manager.PinByIndex(0);
+                Check(!gallery.IsVisible && Overlay() != null && pin.HistoryFilePath == middle &&
+                    pin.IsVisible, "pin owns the selection while neighbours dissolve");
+                Check(!SystemParameters.ClientAreaAnimation || pin.OpeningForTest != null,
+                    "dissolve respects the original expansion clock");
+                int x = pin.LeftPx, y = pin.TopPx;
+                pin.DevDragBegin(x, y);
+                pin.DevDragMove(x + 9, y + 2);
+                pin.DevDragEnd();
+                Check(pin.LeftPx == x + 9 && pin.TopPx == y + 2 && Overlay() != null, "immediate drag");
+                manager.PinShortcut.Pressed();
+                Check(Overlay() == null, "Alt+W cancels dissolve");
+                PinHistoryTests.PumpUntil(() => manager.Count == 2);
+                Check(manager.PinByIndex(1).HistoryFilePath == selected && Directory.GetFiles(dir, "*.png").Length == 3,
+                    "only the middle pin is reserved, all files preserved");
+                KeyPress(Open(manager, middle), Key.Escape);
+                Check(Overlay() != null, "effect before shutdown");
+            }
+            Check(Overlay() == null, "dispose releases overlay");
+            Console.WriteLine("PASS mouse leave, outside click, Escape, right click, pin while dissolving, settings and cancellation");
+        }
+
+        private static uint OverlayPixel(PinDissolveWindow overlay, int[] pixels, double x, double y)
+        {
+            var window = Native.GetWindowRectSafe(new WindowInteropHelper(overlay).Handle);
+            var bitmap = (BitmapSource)((System.Windows.Controls.Image)overlay.Content).Source;
+            int px = (int)((x - window.Left) * bitmap.PixelWidth / window.Width);
+            int py = (int)((y - window.Top) * bitmap.PixelHeight / window.Height);
+            Check(px >= 0 && px < bitmap.PixelWidth && py >= 0 && py < bitmap.PixelHeight, "overlay covers pin");
+            return (uint)pixels[py * bitmap.PixelWidth + px];
+        }
+
+        private static void CheckPinDissolveGeometry(PinManager manager, BitmapSource image, int x, int y)
+        {
+            // Close immediately, before the selected thumbnail reaches its
+            // destination. The two locations do not overlap.
+            var from = new Rect(x + 350, y + 80, 160, 90);
+            var to = new Rect(x, y, 320, 180);
+            var transition = new PinPreviewTransition(from, to, 10, .8, null);
+            var pin = manager.PinBitmap(image, x, y, 1, "test", transition);
+            pin.UpdateLayout();
+            pin.DevKey("esc");
+            var overlay = Overlay();
+            Check(overlay != null, "close during expansion");
+            var pixels = ReadOverlay(overlay);
+            uint green = OverlayPixel(overlay, pixels, from.Left + 120, from.Top + 22);
+            Check(Math.Abs((int)(green >> 24) - 204) <= 2 && ((green >> 8) & 255) > 200,
+                "close at the current expansion frame " + green.ToString("X8"));
+            manager.ClosePreview();
+            foreach (var monitor in System.Windows.Forms.Screen.AllScreens)
+            {
+                var b = monitor.Bounds;
+                if (b.Width < 360 || b.Height < 210) continue;
+                pin = manager.PinBitmap(image, b.Right - 330, b.Top + 10, 1, "test");
+                pin.UpdateLayout();
+                var rect = pin.ImageBoundsForTest();
+                manager.DeletePin(pin);
+                overlay = Overlay();
+                Check(overlay != null, "monitor edge dissolve");
+                var bounds = Native.GetWindowRectSafe(new WindowInteropHelper(overlay).Handle);
+                Check(bounds.Left >= b.Left && bounds.Top >= b.Top && bounds.Right <= b.Right &&
+                    bounds.Bottom <= b.Bottom, "pin drift stays on its display");
+                green = OverlayPixel(overlay, ReadOverlay(overlay), rect.Left + 240, rect.Top + 45);
+                Check((green & 0xffffff) == 0x00ff00, "monitor edge position and colour");
+                manager.ClosePreview();
+
+                var right = System.Windows.Forms.Screen.AllScreens.FirstOrDefault(other =>
+                    other.Bounds.Left == b.Right && other.Bounds.Width >= 160 &&
+                    Math.Min(other.Bounds.Bottom, b.Bottom) - Math.Max(other.Bounds.Top, b.Top) >= 200);
+                if (right == null) continue;
+                int top = Math.Max(right.Bounds.Top, b.Top) + 10;
+                pin = manager.PinBitmap(image, b.Right - 160, top, 1, "test");
+                manager.DeletePin(pin);
+                overlay = Overlay();
+                pixels = ReadOverlay(overlay);
+                Check((OverlayPixel(overlay, pixels, b.Right - 80, top + 135) & 0xffffff) == 0x0000ff &&
+                    (OverlayPixel(overlay, pixels, b.Right + 80, top + 135) & 0xffffff) == 0xffff00,
+                    "a pin across adjacent displays keeps both halves");
+                manager.ClosePreview();
+                Console.WriteLine("PASS pin dissolve across " + monitor.DeviceName + " and " + right.DeviceName);
+            }
+        }
+
+        private static void CheckPinDissolve(string dir)
+        {
+            var area = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea;
+            int x = area.Left + area.Width / 3, y = area.Top + area.Height / 3;
+            var image = PinManager.MakeDevPattern(320, 180);
+            var cfg = new HelperConfig { PinSaveDir = dir, PinHistoryRetention = "forever",
+                PinDissolveFollowSystem = false, PinDissolveStaggerMs = 200 };
+            bool capturing = false;
+            using (var manager = new PinManager(null, cfg, null, () => capturing, null))
+            {
+                manager.ApplyConfig(null);
+                var pin = manager.PinBitmap(image, x, y, 1.5, "test");
+                pin.DevKey("1");
+                pin.DevKey("3");
+                pin.RestoreOpacity(.6);
+                pin.UpdateLayout();
+                Rect rect = pin.ImageBoundsForTest();
+                Check(pin.DevKey("ctrl+w") && !pin.IsVisible && manager.Count == 0, "Ctrl+W closes the real pin immediately");
+                var overlay = Overlay();
+                Check(overlay != null && overlay.IsVisible && !overlay.IsActive && !overlay.IsHitTestVisible,
+                    "pin closes into a non-interactive overlay");
+                var pixels = ReadOverlay(overlay);
+                uint blue = OverlayPixel(overlay, pixels, rect.Left + rect.Width * .75, rect.Top + rect.Height * .25);
+                uint green = OverlayPixel(overlay, pixels, rect.Left + rect.Width * .25, rect.Top + rect.Height * .75);
+                Check(Math.Abs((int)(blue >> 24) - 153) <= 2 && (blue & 255) > 150 && (blue & 0xffff00) == 0 &&
+                    ((green >> 8) & 255) > 150 && (green & 0xff00ff) == 0, "pin transform and opacity " +
+                    blue.ToString("X8") + " " + green.ToString("X8"));
+                Check(OverlayPixel(overlay, pixels, rect.Right + 36, rect.Top + rect.Height * .5) == 0,
+                    "spare zoom area and desktop are transparent");
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                PinHistoryTests.PumpUntil(() => clock.ElapsedMilliseconds > 340);
+                Check(overlay.IsVisible && !pixels.SequenceEqual(ReadOverlay(overlay)), "pin release has moving particles");
+                PinHistoryTests.PumpUntil(() => Overlay() == null);
+                Check(manager.InspectRecall().Count == 1, "normal close remains recallable");
+
+                pin = manager.PinBitmap(image, x, y, 1, "clipboard");
+                manager.DeletePin(pin);
+                Check(Overlay() != null && manager.Count == 0 && manager.InspectRecall().Count == 1,
+                    "clipboard delete dissolves without adding history");
+                manager.PinBitmap(image, x + 80, y, 1, "test").DevKey("esc");
+                Check(Application.Current.Windows.OfType<PinDissolveWindow>().Count() == 2,
+                    "rapid closes finish independently");
+                var previous = cfg.Clone();
+                cfg.PinDissolveEnabled = false;
+                manager.ApplyConfig(previous);
+                manager.PinBitmap(image, x, y, 1, "test").Close();
+                manager.DeletePin(manager.PinBitmap(image, x, y, 1, "clipboard"));
+                Check(Overlay() == null && manager.Count == 0, "disabled cancels existing and skips new pin effects");
+                previous = cfg.Clone();
+                cfg.PinDissolveEnabled = true;
+                manager.ApplyConfig(previous);
+                capturing = true;
+                manager.PinBitmap(image, x, y, 1, "test").Close();
+                Check(Overlay() == null, "no pin overlay during capture");
+                capturing = false;
+                pin = manager.PinBitmap(image, x, y, 1, "test");
+                manager.ToggleHideAllPins();
+                pin.Close();
+                Check(Overlay() == null, "hidden pins never resurface");
+                manager.PinBitmap(image, x, y, 1, "test").Close();
+                Check(Overlay() != null, "window-level close dissolves");
+                manager.ToggleHideAllPins();
+                Check(Overlay() == null, "hide command stops particles when the last pin was closed");
+                manager.PinBitmap(image, x, y, 1, "test").Close();
+                manager.PinBitmap(image, x, y, 1, "test");
+                manager.CloseAllPins();
+                Check(Overlay() == null && manager.Count == 0, "bulk cleanup stops all overlays");
+                CheckPinDissolveGeometry(manager, image, x, y);
+            }
+            Console.WriteLine("PASS pin close, opacity, rotation, flip, zoom, clipboard discard, rapid close and cleanup");
+        }
+
         internal static void RunDesktop()
         {
             string dir = Path.Combine(Path.GetTempPath(), "dsh-preview-ui-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
             try
             {
-                var cfg = new HelperConfig { PinSaveDir = dir, PinHistoryRetention = "forever" };
+                var cfg = new HelperConfig { PinSaveDir = dir, PinHistoryRetention = "forever", PinDissolveEnabled = false };
                 string first = Save(dir, 1, 240, 1440);
                 string second = Save(dir, 2, 300, 128);
                 string position = Path.Combine(dir, "preview.position");
@@ -493,7 +746,7 @@ namespace DshScreenKit
                     PinHistoryTests.PumpUntil(() => manager.PreviewSelectionForTest == first);
                     manager.HandlePinMouseDown(window.BoundsPx.Left - 1, window.BoundsPx.Top);
                     Check(!window.IsVisible && manager.Count == 0, "outside click closes without pinning");
-                    manager.PreviewShortcut.Pressed();
+                    manager.OpenForTest();
                     manager.ClosePreview(); // Before the directory scan can present a frame.
                     window = Open(manager, first);
                     var before = cfg.Clone();
@@ -584,6 +837,8 @@ namespace DshScreenKit
                     Check(!window.IsVisible, "directory change dismisses preview");
                 }
                 Check(!File.Exists(position), "directory change clears saved selection");
+                CheckDissolve(dir, Directory.GetFiles(dir, "*.png").OrderByDescending(f => f).First());
+                CheckPinDissolve(Path.Combine(dir, "pin-exit"));
             }
             finally { Directory.Delete(dir, true); }
             Console.WriteLine("PASS preview outside click, Escape, right click, repeated hotkey, restart, Enter, repin and Alt+W");

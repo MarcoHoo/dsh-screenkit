@@ -22,6 +22,7 @@ namespace DshScreenKit
                 var image = PinManager.MakeDevPattern(41, 33);
                 VerifyCleanup(dir, image);
                 VerifyStore(dir, image);
+                VerifyRecycle(dir, image);
                 PinPreviewTests.Run(dir);
                 VerifyFullQueue(dir, image);
                 VerifyUiRecovery(dir, image);
@@ -122,6 +123,60 @@ namespace DshScreenKit
             Check(!ClipboardWriter.SetImage(image, encoded, 0), "invalid sequence never writes the clipboard");
             Check(queue.Flush(3000) && exporter.Flush(3000), "queues finished");
             Console.WriteLine("PASS async close, recall reservation, stale directory, save errors, shared PNG and clipboard guard");
+        }
+
+        private static void VerifyRecycle(string root, BitmapSource image)
+        {
+            string dir = Path.Combine(root, "recycle");
+            string bin = Directory.CreateDirectory(Path.Combine(root, "test-bin")).FullName;
+            var queue = new ImageFileQueue();
+            var store = new PinHistoryStore(queue);
+            store.Configure(dir, 0);
+            // Exercise the real identity checks and queue without writing to
+            // the user's Recycle Bin during the default suite.
+            Func<string, bool> move = path => {
+                File.Move(path, Path.Combine(bin, Path.GetFileName(path)));
+                return true;
+            };
+            var ticket = new PinHistoryTicket();
+            using (var gate = new ManualResetEventSlim())
+            {
+                var blocked = queue.Run(() => gate.Wait(5000));
+                var saving = store.Save(image, ticket);
+                var deleting = store.Recycle(ticket, move);
+                Check(!deleting.IsCompleted && ticket.Path == null, "delete waits for in-flight screenshot");
+                gate.Set();
+                Check(blocked.Result && deleting.Result && !File.Exists(saving.Result) &&
+                    File.Exists(Path.Combine(bin, Path.GetFileName(ticket.Path))), "recycle the queued screenshot");
+            }
+            Check(store.Take().Result == null && !store.Recycle(ticket, move).Result, "deleted pin cannot be recalled or deleted twice");
+
+            string pathOnDisk = store.Save(image, null).Result;
+            var entry = store.Take().Result;
+            Check(store.Close(entry.Ticket, image, .7, "test").Result, "close keeps PNG");
+            var recalled = store.Take().Result;
+            Check(!store.Recycle(recalled.Ticket, path => false).Result && File.Exists(pathOnDisk) &&
+                store.Take().Result == null, "failed recycle preserves open pin");
+            string copy = Path.Combine(dir, "saved-as.png");
+            File.Copy(pathOnDisk, copy);
+            store.Configure(Path.Combine(root, "changed"), 0);
+            Check(store.Recycle(recalled.Ticket, move).Result && !File.Exists(pathOnDisk) && File.Exists(copy),
+                "cached pin uses original folder and leaves Save As copy alone");
+
+            store.Configure(dir, 0);
+            string legacy = Path.Combine(dir, "DSH_PinHistory_2025-12-01_10-00-00-001.png");
+            File.Copy(copy, legacy);
+            var item = store.Browse(CancellationToken.None).Result[0];
+            Check(store.LoadPreviewOriginal(item, false, CancellationToken.None).Result != null &&
+                store.Reserve(item.Path).Result, "preview reserves legacy file");
+            File.Move(legacy, legacy + ".old");
+            File.Copy(copy, legacy);
+            Check(!store.Recycle(item.Ticket, move).Result && File.Exists(legacy), "reject same-name replacement");
+            File.Delete(legacy);
+            File.Move(legacy + ".old", legacy);
+            Check(store.Recycle(item.Ticket, move).Result && store.Browse(CancellationToken.None).Result.Count == 0,
+                "recycle exact legacy file from preview");
+            Console.WriteLine("PASS queued, recalled and preview pin recycling, retry, replacement guard and Save As");
         }
 
         private static void VerifyFullQueue(string root, BitmapSource image)

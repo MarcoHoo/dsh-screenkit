@@ -3,6 +3,7 @@ import { SETTINGS } from '../../config/settings.js'
 import { SCREENSHOT_TEXT_FONT_FAMILIES, SCREENSHOT_TEXT_FONT_FAMILY_OPTIONS } from '../fonts.js'
 import { DraftRow } from '../components/DraftRow.js'
 import { PinCurveEditor } from '../components/PinCurveEditor.js'
+import { PinDissolveEditor } from '../components/PinDissolveEditor.js'
 import { SelectRow } from '../components/SelectRow.js'
 import { SegmentedRow } from '../components/SegmentedRow.js'
 import { Switch } from '../components/Switch.js'
@@ -54,5 +55,6 @@ export function ScreenshotSettings({ value, t, disabled, setField, setFields, co
         onChange: (next) => { void setField('screenshotTextFontFamily', next) },
       }),
       h(PinSettings, { value, disabled, t, directories, retention })),
-    h(PinCurveEditor, { value, disabled, t, setFields }))
+    h(PinCurveEditor, { value, disabled, t, setFields }),
+    h(PinDissolveEditor, { value, disabled, t, setFields }))
 }

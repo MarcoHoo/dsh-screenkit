@@ -493,6 +493,85 @@ test('preview duration controls enforce both limits and only commit a slider dra
   }
 })
 
+test('preview dissolve presets save together, sliders commit once and the editor respects access', async () => {
+  const render = settingsPage()
+  const value = { uiLanguage: 'zh-CN', pinDissolveFollowSystem: false, pinPreviewExpandMs: 250 }
+  const writes = []
+  function editor(writable = true) {
+    const root = render({ configForm: {
+      getSnapshot: () => ({ value, writable }),
+      set(key, next) { writes.push({ [key]: next }); value[key] = next; return true },
+      mutate(ops) {
+        const changes = Object.fromEntries(ops.map(({ path, value }) => [path[0], value]))
+        writes.push(changes)
+        Object.assign(value, changes)
+        return true
+      },
+    } })
+    const group = root.children.find(node => node?.props?.['aria-labelledby'] === 'dsh-screenkit-screenshot-title')
+    const component = group.children.find(node => node?.type?.name === 'PinDissolveEditor')
+    const details = component.type(component.props)
+    assert.equal(details.type, 'details')
+    assert.ok(!details.props.open)
+    const [toggle, follow, columns] = details.children[1].children
+    assert.ok(!columns.children[1], 'no animation while folded')
+    const [toolbar, duration, size, ...rest] = columns.children[0].children
+    assert.equal(rest.at(-1).type, 'details')
+    const sliders = Object.fromEntries(rest.at(-1).children.filter(n => n.props?.field).map(n => [n.props.field, n]))
+    return { toggle: toggle.props, follow: follow.children[0].props, duration: duration.props, size, sliders,
+      preset: toolbar.children[0].props, reset: toolbar.children[1].props }
+  }
+  assert.equal(editor().preset.value, 'defaults')
+  assert.equal(editor().preset.options.defaults, '默认')
+  for (const name of ['dust', 'sand', 'burst', 'natural', 'defaults']) {
+    await editor().preset.select(name)
+    assert.equal(editor().preset.value, name)
+    assert.equal(writes.length, 1)
+    const settings = writes.pop()
+    assert.equal(Object.keys(settings).length, 14)
+    const scale = name === 'defaults' ? 300 : 100
+    for (const [field, initial] of [['pinDissolveTearScale', scale], ['pinDissolveOffsetX', 0], ['pinDissolveOffsetY', 0]]) {
+      assert.equal(settings[field], initial)
+      assert.equal(editor().sliders[field].props.disabled, name === 'burst')
+    }
+    assert.equal(settings.pinDissolvePattern, name === 'defaults' ? 'edges' : name === 'burst' ? 'together' : 'patches')
+    if (name === 'natural') assert.equal(settings.pinDissolveDurationMs, 650)
+    assert.equal('pinDissolveEnabled' in settings || 'pinDissolveFollowSystem' in settings, false)
+    for (const [key, n] of Object.entries(settings)) assert.equal(helperConfig(value)[key], n)
+  }
+  const { size } = editor()
+  const row = size.type(size.props)
+  const range = row.children[1].props
+  assert.deepEqual([range.min, range.max, range.step, range.value], [.5, 6, .1, 1.2])
+  range.onPointerDown({ button: 0, currentTarget: { setPointerCapture() {} } })
+  for (const n of [2.1, 2.7, 3.4]) range.onChange({ target: { valueAsNumber: n } })
+  assert.equal(writes.length, 0)
+  range.onPointerUp()
+  range.onLostPointerCapture()
+  assert.deepEqual(writes, [{ pinDissolveSizeTenths: 34 }])
+  for (const [field, next] of [['pinDissolveTearScale', 25], ['pinDissolveOffsetX', -73], ['pinDissolveOffsetY', 53]]) {
+    const node = editor().sliders[field]
+    const input = node.type(node.props).children[2].children[0].props
+    input.onBlur({ target: { valueAsNumber: next } })
+    assert.deepEqual(writes.at(-1), { [field]: next })
+    assert.equal(editor().sliders[field].props.value, next)
+  }
+  assert.equal(editor().preset.value, 'custom')
+  await editor().reset.onClick()
+  assert.equal(editor().preset.value, 'defaults')
+  const defaults = helperConfig({})
+  for (const [key, n] of Object.entries(writes.at(-1))) assert.equal(n, defaults[key])
+  assert.equal(value.pinPreviewExpandMs, 250)
+  assert.equal(editor().follow.checked, false)
+  await editor().toggle.onChange(false)
+  assert.ok(editor().size.props.disabled && editor().preset.disabled && editor().follow.disabled)
+  assert.ok(!editor().toggle.disabled)
+  const locked = editor(false)
+  assert.ok(locked.toggle.disabled && locked.duration.disabled && locked.reset.disabled)
+  await locked.toggle.onChange(true)
+  assert.equal(value.pinDissolveEnabled, false)
+})
+
 test('recording quality buttons save the preference and reflect it on the next render', () => {
   const render = settingsPage()
   const value = { uiLanguage: 'zh-CN' }

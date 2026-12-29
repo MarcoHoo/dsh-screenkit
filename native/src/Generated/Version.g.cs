@@ -1,15 +1,15 @@
 // Generated from package.json by npm run build.
 using System.Reflection;
 
-[assembly: AssemblyVersion("1.3.8.0")]
-[assembly: AssemblyFileVersion("1.3.8.0")]
-[assembly: AssemblyInformationalVersion("1.3.8")]
+[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyFileVersion("1.4.0.0")]
+[assembly: AssemblyInformationalVersion("1.4.0")]
 
 namespace DshScreenKit
 {
     internal static class PluginIdentity
     {
         public const string Id = "dsh-screenkit";
-        public const string Version = "1.3.8";
+        public const string Version = "1.4.0";
     }
 }

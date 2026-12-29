@@ -22,6 +22,7 @@ namespace DshScreenKit
         private readonly bool _autoCopy;
         private readonly double _dpiScale;
         private readonly Grid _root = new Grid();
+        private readonly ScreenshotCursors _cursors = new ScreenshotCursors();
 
         private bool _hasSelection;
         private bool _closing;
@@ -64,7 +65,7 @@ namespace DshScreenKit
             UseLayoutRounding = true;
             SnapsToDevicePixels = true;
             FontFamily = Ui.Font;
-            Cursor = Cursors.Cross;
+            Cursor = _cursors.Cross;
             Left = bounds.Left / _dpiScale;
             Top = bounds.Top / _dpiScale;
             Width = bounds.Width / _dpiScale;
@@ -77,7 +78,7 @@ namespace DshScreenKit
             SizeChanged += delegate { OnRootSizeChanged(); };
             PreviewKeyDown += OnPreviewKeyDown;
             PreviewMouseWheel += OnPreviewMouseWheel;
-            Closed += delegate { _closing = true; CancelSelectionFrame(); _textEditing = false; };
+            Closed += delegate { _closing = true; CancelSelectionFrame(); _textEditing = false; _cursors.Dispose(); };
         }
 
         // ------------------------------------------------------------------

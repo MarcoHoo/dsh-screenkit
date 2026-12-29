@@ -6,6 +6,11 @@ namespace DshScreenKit
 {
     internal static class AnnotationStroke
     {
+        public static bool UsesRoundBrush(ScreenshotTool tool)
+        {
+            return tool == ScreenshotTool.Pencil || tool == ScreenshotTool.Marker || tool == ScreenshotTool.Eraser;
+        }
+
         public static ScreenshotAnnotation Start(ScreenshotTool tool, Color color, int width, bool filled, int px, int py)
         {
             ScreenshotAnnotation a = new ScreenshotAnnotation();
@@ -18,7 +23,7 @@ namespace DshScreenKit
 
         public static void Update(ScreenshotAnnotation a, int px, int py, bool shift)
         {
-            if (a.Kind == ScreenshotTool.Pencil || a.Kind == ScreenshotTool.Marker || a.Kind == ScreenshotTool.Eraser)
+            if (UsesRoundBrush(a.Kind))
             {
                 Point last = a.Points[a.Points.Count - 1];
                 double dx = px - last.X, dy = py - last.Y;

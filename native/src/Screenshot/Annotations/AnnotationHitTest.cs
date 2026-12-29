@@ -1,5 +1,7 @@
 using System;
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace DshScreenKit
 {
@@ -19,27 +21,44 @@ namespace DshScreenKit
             return hit;
         }
 
-        private static double PointSegmentDistanceSq(double px, double py, double ax, double ay, double bx, double by)
-        {
-            double vx = bx - ax, vy = by - ay;
-            double wx = px - ax, wy = py - ay;
-            double len2 = vx * vx + vy * vy;
-            double t = len2 <= 0.0001 ? 0 : Math.Max(0, Math.Min(1, (wx * vx + wy * vy) / len2));
-            double dx = px - (ax + vx * t), dy = py - (ay + vy * t);
-            return dx * dx + dy * dy;
-        }
-
-        public static bool Body(ScreenshotAnnotation a, int px, int py, double scale)
+        public static bool Body(ScreenshotAnnotation a, int px, int py, double scale, BitmapSource snapshot = null)
         {
             if (a == null) return false;
+            if (a.Kind == ScreenshotTool.Text) return Text(a, px, py, scale);
+            var point = new Point(px, py);
             double tol = 4.0 * scale;
-            if (a.Kind == ScreenshotTool.Arrow || a.Kind == ScreenshotTool.Line)
+            // Never render a blur or mosaic just to check the cursor.
+            if (a.Kind == ScreenshotTool.Mosaic || a.Kind == ScreenshotTool.Blur)
+                return Rect.Inflate(AnnotationTransform.Bounds(a), tol, tol).Contains(point);
+
+            // Use the same vector paths as export, including arrowheads and
+            // smoothed pen strokes. Hollow interiors stay available for drawing.
+            var drawing = a.GetDrawing(snapshot);
+            if (a.Kind == ScreenshotTool.Eraser)
             {
-                double r = Math.Max(8.0 * scale, a.WidthPx / 2.0 + tol);
-                return PointSegmentDistanceSq(px, py, a.X1, a.Y1, a.X2, a.Y2) <= r * r;
+                // DrawEraser restores the snapshot inside a PushClip group.
+                foreach (Drawing child in drawing.Children)
+                {
+                    var clip = child as DrawingGroup;
+                    if (clip != null && clip.ClipGeometry != null && clip.ClipGeometry.FillContains(point)) return true;
+                }
+                return false;
             }
-            Rect b = AnnotationTransform.Bounds(a);
-            return px >= b.Left - tol && px <= b.Right + tol && py >= b.Top - tol && py <= b.Bottom + tol;
+            if (a.Kind == ScreenshotTool.Arrow || a.Kind == ScreenshotTool.Line)
+                tol = Math.Max(tol, 8.0 * scale - a.WidthPx / 2);
+            Rect bounds = drawing.Bounds;
+            if (bounds.IsEmpty || !Rect.Inflate(bounds, tol, tol).Contains(point)) return false;
+            foreach (Drawing child in drawing.Children)
+            {
+                var part = child as GeometryDrawing;
+                if (part == null) continue;
+                if (part.Brush != null && part.Geometry.FillContains(point)) return true;
+                var pen = new Pen(Brushes.Black, (part.Pen == null ? 0 : part.Pen.Thickness) + 2 * tol);
+                pen.StartLineCap = pen.EndLineCap = PenLineCap.Round;
+                pen.LineJoin = PenLineJoin.Round;
+                if (part.Geometry.StrokeContains(pen, point)) return true;
+            }
+            return false;
         }
 
         public static bool Text(ScreenshotAnnotation a, int px, int py, double scale)

@@ -17,7 +17,7 @@ namespace DshScreenKit
             if (_preview != null)
             {
                 if (_preview.Contains(x, y)) return;
-                ClosePreview();
+                _preview.Dismiss();
             }
             for (int i = _pins.Count - 1; i >= 0; i--)
             {

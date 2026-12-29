@@ -233,20 +233,40 @@ namespace DshScreenKit
             ScreenshotAnnotation active = _preview != null ? _preview : ActiveAnnotation;
             if (active == null || (active.Kind != ScreenshotTool.Mosaic && active.Kind != ScreenshotTool.Blur) || active.Kind == target) return;
             string previous = active.Kind.ToString();
+            var before = _preview == null ? AnnotationTransform.Clone(active) : null;
             active.Kind = target;
+            if (before != null) _history.RecordEdit(active, before);
             Log.Info("screenshot: active redaction " + previous + " -> " + target);
             _annotationLayer.InvalidateVisual();
         }
 
-        private void SetTool(ScreenshotTool t)
+        // Selecting an existing mark changes the toolbar without converting
+        // the previous selection or changing the order of the document.
+        private void UseAnnotationTool(ScreenshotAnnotation mark)
         {
-            ScreenshotTool previousTool = _tool;
+            RememberTool(mark.Kind);
+            _currentColor = mark.Color;
+            _strokeWidth = (int)Math.Round(mark.WidthPx);
+            if (_tool == ScreenshotTool.Rectangle || _tool == ScreenshotTool.Ellipse)
+                _shapeFilled = mark.Filled;
+        }
+
+        private void RememberTool(ScreenshotTool t)
+        {
             if (t == ScreenshotTool.Rectangle || t == ScreenshotTool.Ellipse) _lastShapeTool = t;
             if (t == ScreenshotTool.Arrow || t == ScreenshotTool.Line) _lastLineTool = t;
             if (t == ScreenshotTool.Mosaic || t == ScreenshotTool.Blur) _lastMosaicTool = t;
             _tool = t;
+        }
+
+        private void SetTool(ScreenshotTool t)
+        {
+            if (_drag.Kind == Gesture.AnnotateMove || _drag.Kind == Gesture.AnnotateResize) return;
+            ScreenshotTool previousTool = _tool;
+            RememberTool(t);
             if ((previousTool == ScreenshotTool.Mosaic || previousTool == ScreenshotTool.Blur) && (t == ScreenshotTool.Mosaic || t == ScreenshotTool.Blur) && previousTool != t)
                 ConvertActiveRedactionKind(t);
+            else if (previousTool != t) DeselectAnnotation();
             Log.Info("screenshot: tool " + _tool);
             ResetStatus();
             RebuildToolbar();
@@ -255,10 +275,10 @@ namespace DshScreenKit
 
         private bool ToggleVariant()
         {
-            if (_tool == ScreenshotTool.Rectangle) { _tool = ScreenshotTool.Ellipse; _lastShapeTool = _tool; RebuildToolbar(); return true; }
-            if (_tool == ScreenshotTool.Ellipse) { _tool = ScreenshotTool.Rectangle; _lastShapeTool = _tool; RebuildToolbar(); return true; }
-            if (_tool == ScreenshotTool.Arrow) { _tool = ScreenshotTool.Line; _lastLineTool = _tool; RebuildToolbar(); return true; }
-            if (_tool == ScreenshotTool.Line) { _tool = ScreenshotTool.Arrow; _lastLineTool = _tool; RebuildToolbar(); return true; }
+            if (_tool == ScreenshotTool.Rectangle) { SetTool(ScreenshotTool.Ellipse); return true; }
+            if (_tool == ScreenshotTool.Ellipse) { SetTool(ScreenshotTool.Rectangle); return true; }
+            if (_tool == ScreenshotTool.Arrow) { SetTool(ScreenshotTool.Line); return true; }
+            if (_tool == ScreenshotTool.Line) { SetTool(ScreenshotTool.Arrow); return true; }
             if (_tool == ScreenshotTool.Mosaic) { SetTool(ScreenshotTool.Blur); return true; }
             if (_tool == ScreenshotTool.Blur) { SetTool(ScreenshotTool.Mosaic); return true; }
             return false;
@@ -281,12 +301,15 @@ namespace DshScreenKit
             // redaction box when the user is adjusting another tool's stroke width.
             if (_preview == null && _tool != ScreenshotTool.Mosaic && _tool != ScreenshotTool.Blur) return;
             if (Math.Abs(active.WidthPx - _strokeWidth) <= 0.001) return;
+            var before = _preview == null ? AnnotationTransform.Clone(active) : null;
             active.WidthPx = _strokeWidth;
+            if (before != null) _history.RecordEdit(active, before);
             _annotationLayer.InvalidateVisual();
         }
 
         private void CycleWidth(int delta)
         {
+            if (_drag.Kind == Gesture.AnnotateMove || _drag.Kind == Gesture.AnnotateResize) return;
             int next = _strokeWidth + delta * WidthStepPx;
             if (next > MaxWidthPx) next = MaxWidthPx;
             if (next < MinWidthPx) next = MinWidthPx;
@@ -296,7 +319,19 @@ namespace DshScreenKit
                 return;
             }
             _strokeWidth = next;
-            SyncActiveRedactionStrength();
+            if (_preview != null && AnnotationStroke.UsesRoundBrush(_preview.Kind))
+            {
+                // A live stroke has one width. Keep its preview and tip in
+                // sync even when the wheel turns with the button held down.
+                _preview.WidthPx = next;
+                _annotationLayer.InvalidateVisual();
+                Cursor = _cursors.Brush(next);
+            }
+            else
+            {
+                SyncActiveRedactionStrength();
+                UpdateHoverCursor(_drag.X, _drag.Y);
+            }
             Log.Info("screenshot: width " + _strokeWidth + "px");
             SetStatus(WidthLabel() + " " + _strokeWidth + " px", false);
             RebuildToolbar();

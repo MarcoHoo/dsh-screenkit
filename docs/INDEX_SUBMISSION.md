@@ -2,7 +2,14 @@
 
 > **许可证说明（2026-12-21）**：项目现采用 MIT + NO CLAUDE License（MITNC-1.0，`LicenseRef-MITNC-1.0`），详见 [LICENSE](../LICENSE)。下文涉及 `MIT` 的字样仅记录当时的提交或审核信息，不代表当前许可证；后续投稿时应填写 MITNC-1.0。
 
-> **v1.3.1** 使用新插件 ID `dsh-screenkit`。更新索引时需一并更换包名、仓库地址和固定提交，避免保留两个可同时启用的条目。延续固定 Git 提交的收录方式。使用已有的[更名与更新申请 #1205](https://github.com/polang233/dsh-plugin-index/issues/1205) 跟进名称、简介和版本，并在[原收录申请 #1153](https://github.com/polang233/dsh-plugin-index/issues/1153) 同步提交信息。[正式版本](https://github.com/MarcoHoo/dsh-screenkit/releases/tag/v1.3.1)与市场审核分别进行，收录状态以[索引源](https://github.com/polang233/dsh-plugin-index/blob/main/data/sources.json)为准。下文保留早期版本的提交记录。
+## 更新已有条目
+
+两个市场都已收录 `dsh-screenkit`，安装来源均为 npm。常规更新沿用原条目，发布后先核实 [npm latest](https://registry.npmjs.org/dsh-screenkit/latest)，再分别检查公开目录。
+
+- **dsh-open-market** 在[更名与更新申请 #1205](https://github.com/polang233/dsh-plugin-index/issues/1205) 中确认从固定 Git 提交切换到 npm。在[开放市场索引](https://dshopen.org/index.json) 中按 `name` 查找 `dsh-screenkit`，核对 `versions` 和 `source`。
+- **dsh-market** 使用 [Awesome DSH Plugin 目录](https://awesome-dsh-plugin.com/plugins.json)。按 `MarcoHoo/dsh-screenkit` 核对仓库、npm 包名和版本，同时检查 [DSH 索引](https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json)。如遇同步异常，可参考[此前的定向刷新记录](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/issues/25542)。
+
+下文保留首次收录和更名时的记录。
 
 ## 先分清两种「标题」
 
@@ -70,18 +77,18 @@
 | English title | Translate, Screenshot & Record |
 | Repository | [MarcoHoo/dsh-screenkit](https://github.com/MarcoHoo/dsh-screenkit) |
 | 版本 | 取自本次发布标签对应的 `package.json` 中的 `version` |
-| 固定提交 | 使用 `git rev-parse 'v1.3.8^{}'` 获取完整 40 位提交 SHA，后续发布请替换为相应标签 |
+| 对应提交 | 使用 `git rev-parse 'v1.4.0^{}'` 获取完整 40 位提交 SHA，后续发布请替换为相应标签 |
 | License | MIT + NO CLAUDE License (MITNC-1.0) |
 | DSH | `^0.3.0-rc.2 \|\| ^0.4.0-alpha.1` |
 | 平台 | Windows 10/11 x64，.NET Framework 4.8 |
-| 安装方式 | GitHub 固定提交 |
+| 安装方式 | npm 包 `dsh-screenkit` |
 
 4. 维护者会核对包归属、许可证、补丁、入口与构建产物，并做一次安全审查。有问题会在 Issue 中回复；按要求补充后，在原 Issue 回复新的版本或提交 SHA 即可。
 5. 通过后会出现在 `dshopen.org` 索引里；可在 DSH「发现」页刷新后搜索新插件 ID。标题、简介、图标由维护者写入索引；以后要改名称/简介/仓库，再用同一个「插件收录申请」表单说明要更正的内容。
 
 ## 备注
 
-- 收录后默认跟踪 npm `latest`；本插件走固定提交，所以以后每次升级都需要回到原 Issue 回复新版本号或新提交 SHA，由维护者重新核对。
+- 本插件最初按固定提交收录，现已改为跟踪 npm `latest`。
 - [npm 包](https://www.npmjs.com/package/dsh-screenkit)与 GitHub Release 分别发布。提交固定版本时，请以对应 Git 标签解析出的完整提交 SHA 为准。
 - 其他社区索引（如 awesome-dsh-plugin 等）各有自己的收录流程；被 dshopen.org 收录不会自动出现在其他索引。
 

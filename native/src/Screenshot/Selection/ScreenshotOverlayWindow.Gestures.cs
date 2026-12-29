@@ -9,9 +9,15 @@ namespace DshScreenKit
     {
         private readonly SelectionGesture _drag = new SelectionGesture();
 
+        private Cursor DrawingCursor(ScreenshotTool tool)
+        {
+            if (AnnotationStroke.UsesRoundBrush(tool)) return _cursors.Brush(_strokeWidth);
+            return tool == ScreenshotTool.Text ? _cursors.Text : _cursors.Cross;
+        }
+
         private void UpdateHoverCursor(int px, int py)
         {
-            if (_drag.Kind != Gesture.None) return;
+            if (_closing || _exporting || _drag.Kind != Gesture.None) return;
             if (_textEditing)
             {
                 int hit = HitTextHandle(px, py);
@@ -19,7 +25,7 @@ namespace DshScreenKit
                 else if (hit == TextTransform.TextHitBL) Cursor = Cursors.SizeNESW;
                 else if (hit == TextTransform.TextHitRotate || hit == TextTransform.TextHitClose) Cursor = Cursors.Hand;
                 else if (hit == TextTransform.TextHitEdge) Cursor = Cursors.SizeAll;
-                else Cursor = Cursors.IBeam;
+                else Cursor = _cursors.Text;
                 return;
             }
             if (_tool != ScreenshotTool.Eraser)
@@ -35,12 +41,10 @@ namespace DshScreenKit
             }
             ScreenshotHandle h = HitHandle(px, py);
             if (h != ScreenshotHandle.None) { Cursor = HandleCursor(h); return; }
-            if ((_tool == ScreenshotTool.Text || _tool == ScreenshotTool.None) && HitTextAnnotation(px, py) != null) { Cursor = Cursors.IBeam; return; }
-            if (ActiveAnnotation != null && _tool != ScreenshotTool.Text && _tool != ScreenshotTool.Eraser && AnnotationHitTest.Body(ActiveAnnotation, px, py, PxPerDip)) { Cursor = Cursors.SizeAll; return; }
+            ScreenshotAnnotation mark = HitAnnotation(px, py);
+            if (mark != null) { Cursor = mark.Kind == ScreenshotTool.Text ? _cursors.Text : Cursors.SizeAll; return; }
             if (_hasSelection && _tool == ScreenshotTool.None && PointInSelection(px, py)) { Cursor = Cursors.SizeAll; return; }
-            if (_tool == ScreenshotTool.Text) { Cursor = Cursors.IBeam; return; }
-            if (_tool != ScreenshotTool.None) { Cursor = Cursors.Cross; return; }
-            Cursor = _hasSelection ? Cursors.Arrow : Cursors.Cross;
+            Cursor = _hasSelection && _tool == ScreenshotTool.None ? Cursors.Arrow : DrawingCursor(_tool);
         }
 
         private bool IsInToolbar(object source)
@@ -171,6 +175,7 @@ namespace DshScreenKit
             if (_drag.Kind == Gesture.Move || _drag.Kind == Gesture.Resize || _drag.Kind == Gesture.Select) RestoreSelection();
             else if (_drag.Kind == Gesture.Annotate) { _preview = null; _annotationLayer.Preview = null; _annotationLayer.InvalidateVisual(); }
             _drag.End();
+            UpdateHoverCursor(_drag.X, _drag.Y);
             UpdateSelectionVisual();
             UpdateAnnotationSelectionVisual();
             if (_hasSelection) RebuildToolbar();
@@ -178,7 +183,7 @@ namespace DshScreenKit
 
         private bool HandlePointerDown(int px, int py)
         {
-            if (_recordPreparing || _recordPrompt != null) return false;
+            if (_recordPreparing || _recordPrompt != null || _drag.Kind != Gesture.None) return false;
             ResetStatus();
             int cx = Math.Max(0, Math.Min(_snapshot.PixelWidth, px));
             int cy = Math.Max(0, Math.Min(_snapshot.PixelHeight, py));
@@ -188,26 +193,21 @@ namespace DshScreenKit
                 if (TryBeginTextHandleGesture(cx, cy)) return true;
                 CommitActiveText();
             }
-            // Text annotations are editable at any time (not just the last one): clicking an old
-            // text with the Text tool or no active tool re-opens that annotation's editor.
-            if (_tool == ScreenshotTool.Text || _tool == ScreenshotTool.None)
-            {
-                ScreenshotAnnotation hitText = HitTextAnnotation(cx, cy);
-                if (hitText != null) { BeginEditExistingText(hitText); return true; }
-            }
-            // The last non-text annotation has Snipaste-style handles; handles and selection-box
-            // handles take priority over moving the annotation body or starting a new stroke.
+            // Match hover priority: visible handles, then the topmost painted
+            // annotation. An unselected corner starts a move, never a resize.
             if (_tool != ScreenshotTool.Eraser && TryBeginAnnotationHandleGesture(cx, cy)) return true;
             if (_hasSelection)
             {
                 ScreenshotHandle h = HitHandle(cx, cy);
                 if (h != ScreenshotHandle.None)
                 {
+                    DeselectAnnotation();
                     _drag.BeginSelection(Gesture.Resize, _selection, cx, cy, h);
                     return true;
                 }
             }
-            if (_tool != ScreenshotTool.Text && _tool != ScreenshotTool.Eraser && TryBeginAnnotationMoveGesture(cx, cy)) return true;
+            if (TrySelectAnnotation(cx, cy)) return true;
+            DeselectAnnotation();
             if (_hasSelection)
             {
                 if (_tool != ScreenshotTool.None)
@@ -227,7 +227,7 @@ namespace DshScreenKit
             _hasSelection = false; _selection = new Int32Rect(0, 0, 0, 0);
             _hint.Visibility = Visibility.Collapsed;
             _toolbarStack.Visibility = Visibility.Collapsed;
-            Cursor = Cursors.Cross;
+            Cursor = _cursors.Cross;
             UpdateSelectionVisual();
             return true;
         }
@@ -240,8 +240,11 @@ namespace DshScreenKit
             if (_drag.Kind == Gesture.TextScale) { UpdateTextScale(cx, cy); return; }
             if (_drag.Kind == Gesture.TextRotate) { UpdateTextRotate(cx, cy); return; }
             if (_drag.Kind == Gesture.TextMove) { UpdateTextMove(cx, cy); return; }
-            if (_drag.Kind == Gesture.AnnotateResize) { UpdateAnnotationResize(cx, cy); return; }
-            if (_drag.Kind == Gesture.AnnotateMove) { UpdateAnnotationMove(cx, cy); return; }
+            if (_drag.Kind == Gesture.AnnotateResize || _drag.Kind == Gesture.AnnotateMove)
+            {
+                UpdateAnnotationTransform(cx, cy);
+                return;
+            }
             if (_drag.Kind == Gesture.Select || _drag.Kind == Gesture.Resize || _drag.Kind == Gesture.Move)
             {
                 if (_drag.Kind == Gesture.Resize || _drag.Kind == Gesture.Move) AdjustSelection(cx, cy);
@@ -260,8 +263,6 @@ namespace DshScreenKit
             CancelSelectionFrame();
             // Mouse-up may precede the next render or even the final MouseMove.
             if (_drag.Kind == Gesture.Resize || _drag.Kind == Gesture.Move) AdjustSelection(cx, cy);
-            else if (_drag.Kind == Gesture.AnnotateMove) UpdateAnnotationMove(cx, cy);
-            else if (_drag.Kind == Gesture.AnnotateResize) UpdateAnnotationResize(cx, cy);
             _drag.Track(cx, cy);
             if (_drag.Kind == Gesture.TextScale)
             {
@@ -286,12 +287,7 @@ namespace DshScreenKit
             }
             if (_drag.Kind == Gesture.AnnotateResize || _drag.Kind == Gesture.AnnotateMove)
             {
-                bool wasResize = _drag.Kind == Gesture.AnnotateResize;
-                _drag.End(); _annotationTransformStart = null; _annotationHandleIndex = -1;
-                ScreenshotAnnotation ta = _annotations.Count > 0 ? _annotations[_annotations.Count - 1] : null;
-                Log.Info("screenshot: annotation " + (wasResize ? "resized" : "moved") + " kind=" + (ta != null ? ta.Kind.ToString() : "?") + " total=" + _annotations.Count);
-                UpdateAnnotationSelectionVisual();
-                UpdateHoverCursor(cx, cy);
+                FinishAnnotationTransform(cx, cy);
                 return;
             }
             if (_drag.Kind == Gesture.Select)

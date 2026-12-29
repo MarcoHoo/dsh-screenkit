@@ -16,6 +16,7 @@ $env:DSH_LIST_AUDIO_DEVICES = ''
 $env:DSH_AUDIO_CONNECTION_TEST = ''
 $env:DSH_TEN_MINUTE_MIX = ''
 $env:DSH_TEST_PIN_UI = ''
+$env:DSH_TEST_PIN_RECYCLE = ''
 $env:DSH_TEST_TOOLBAR_UI = ''
 [IO.Directory]::CreateDirectory($env:LOCALAPPDATA) | Out-Null
 try {

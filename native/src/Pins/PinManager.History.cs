@@ -76,6 +76,46 @@ namespace DshScreenKit
             return operation;
         }
 
+        internal void DeletePin(PinWindow pin)
+        {
+            if (_disposed || !_pins.Contains(pin) || pin.Exit != PinExit.Normal) return;
+            var ticket = pin.HistoryTicket;
+            if (ticket == null)
+            {
+                // A clipboard-only pin normally gets its first file on close.
+                CloseDeletedPin(pin);
+                return;
+            }
+
+            pin.Exit = PinExit.Recycling;
+            ImageFileQueue.Observe(_dispatcher, _history.Recycle(ticket), ok =>
+            {
+                if (_disposed) return;
+                if (!ok) { DeleteFailed(pin, null); return; }
+                if (string.Equals(_lastPreviewPath, ticket.Path, StringComparison.OrdinalIgnoreCase))
+                    RememberPreview(null);
+                if (_pins.Contains(pin)) CloseDeletedPin(pin);
+                _lastAction = "pin-deleted";
+                _lastError = "";
+            }, ex => DeleteFailed(pin, ex));
+        }
+
+        private void CloseDeletedPin(PinWindow pin)
+        {
+            pin.Exit = PinExit.Deleted;
+            ClosePin(pin);
+        }
+
+        private void DeleteFailed(PinWindow pin, Exception error)
+        {
+            if (_disposed || !pin.DeletePending) return;
+            pin.Exit = PinExit.Normal;
+            _lastAction = "pin-delete-failed";
+            _lastError = error == null ? "not-recycled" : error.GetType().Name;
+            Log.Warn("pin recycle failed: " + _lastError);
+            if (_notify != null) _notify(UiText.T("pinImage"), UiText.T("pinDeleteFailed"));
+        }
+
         private void AddClosedHistory(PinWindow pin)
         {
             if (pin.LogicalImage == null || _disposed) return;
@@ -108,7 +148,7 @@ namespace DshScreenKit
                 var pos = PinPlacement.Centered(cursor, work, image.PixelWidth, image.PixelHeight);
                 PinWindow pin = PinBitmap(image, pos.X, pos.Y, 1.0, entry.Source ?? "history");
                 if (pin == null) { Observe(_history.Release(entry.HistoryPath), null, "release"); return; }
-                pin.HistoryFilePath = entry.HistoryPath;
+                pin.HistoryTicket = entry.Ticket;
                 if (entry.Opacity > 0) pin.RestoreOpacity(entry.Opacity);
                 _lastAction = entry.Source != null ? "pin-history" : "pin-history-file";
                 _lastError = "";

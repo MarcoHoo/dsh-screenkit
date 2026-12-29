@@ -49,9 +49,55 @@ namespace DshScreenKit
             var top = SelectionGeometry.Move(area, -5000, -5000, screen.Width, screen.Height);
             Check(top.Width == area.Width && top.Height == area.Height && top.X == 0 && top.Y == 0, "clamped move");
             Check(SelectionGeometry.Nudge(top, Key.Right, true, false, screen.Width, screen.Height).Width == top.Width + 1, "keyboard resize");
+            VerifyCursors();
             VerifyAnnotations();
             VerifySession();
             Console.WriteLine("PASS virtual desktop, seven DPI scales, gestures, annotation history and capture handoff");
+        }
+
+        private static int Composite(byte[] andMask, byte[] xorMask, int size, int x, int y, int background)
+        {
+            int index = y * (andMask.Length / size) + x / 8, bit = 128 >> (x % 8);
+            return ((andMask[index] & bit) != 0 ? background : 0) ^ ((xorMask[index] & bit) != 0 ? 255 : 0);
+        }
+
+        private static void VerifyCursors()
+        {
+            foreach (int size in new[] { 32, 40, 48, 64, 96 })
+            {
+                int c = size / 2;
+                byte[] andMask, xorMask;
+                foreach (bool text in new[] { false, true })
+                {
+                    ScreenshotCursors.BuildMasks(size, 0, text, out andMask, out xorMask);
+                    Check(Composite(andMask, xorMask, size, c, c - 3, 0) == 255 &&
+                        Composite(andMask, xorMask, size, c, c + 3, 255) == 0, "invert per pixel");
+                    for (int offset = -3; offset <= 3; offset++)
+                    {
+                        int distance = Math.Abs(offset);
+                        int edge = text ? 1 : 2;
+                        int expected = distance < edge ? 191 : distance == edge ? 0 : 64;
+                        Check(Composite(andMask, xorMask, size, c + offset, c + 4, 64) == expected,
+                            "centered cursor fill and single-pixel outline");
+                        if (!text) Check(Composite(andMask, xorMask, size, c - 4, c + offset, 64) == expected,
+                            "matching crosshair arms");
+                    }
+                    Check(Composite(andMask, xorMask, size, c + 4, c, 255) == (text ? 255 : 0), "cross vs I-beam");
+                }
+                for (int d = 1; d <= SettingDefaults.MaxScreenshotStrokeWidth; d++)
+                {
+                    ScreenshotCursors.BuildMasks(size, d, false, out andMask, out xorMask);
+                    int lo = c - d / 2, hi = lo + d - 1;
+                    Check(Composite(andMask, xorMask, size, lo, c, 0) == 255 &&
+                        Composite(andMask, xorMask, size, c, hi, 255) == 0 &&
+                        Composite(andMask, xorMask, size, lo - 1, c, 42) == 42 &&
+                        Composite(andMask, xorMask, size, c, hi + 1, 42) == 42, "physical brush diameter " + d);
+                    if (d >= 5)
+                        Check(Composite(andMask, xorMask, size, lo + 1, c, 128) == 0 &&
+                            Composite(andMask, xorMask, size, c, c, 42) == 42, "inner outline and clear center " + d);
+                    else Check(Composite(andMask, xorMask, size, c + 6, c, 0) == 255, "fine brush locators");
+                }
+            }
         }
 
         private static void VerifyAnnotations()
@@ -63,6 +109,17 @@ namespace DshScreenKit
             var line = AnnotationStroke.Start(ScreenshotTool.Line, Colors.Blue, 3, false, 0, 0);
             Check(AnnotationStroke.Finish(line, 81, 73, true) && Math.Abs(line.X2 - line.Y2) < .0001, "snap line");
             Check(AnnotationHitTest.Body(line, 41, 41, 1) && !AnnotationHitTest.Body(line, 75, 3, 1), "line distance");
+            Check(AnnotationHitTest.Body(rect, 25, 52, 1) && !AnnotationHitTest.Body(rect, 51, 55, 1), "hollow outline");
+            var oval = AnnotationStroke.Start(ScreenshotTool.Ellipse, Colors.Red, 4, true, 10, 10);
+            AnnotationStroke.Finish(oval, 210, 110, false);
+            Check(AnnotationHitTest.Body(oval, 110, 60, 1) && !AnnotationHitTest.Body(oval, 12, 12, 1), "filled ellipse");
+            var arrow = AnnotationStroke.Start(ScreenshotTool.Arrow, Colors.Blue, 12, false, 10, 40);
+            AnnotationStroke.Finish(arrow, 210, 40, false);
+            Check(AnnotationHitTest.Body(arrow, 160, 60, 1), "arrowhead beyond the shaft");
+            var marker = AnnotationStroke.Start(ScreenshotTool.Marker, Colors.Red, 12, false, 10, 10);
+            AnnotationStroke.Finish(marker, 210, 210, false);
+            Check(AnnotationHitTest.Body(marker, 105, 100, 1.5) && !AnnotationHitTest.Body(marker, 40, 170, 1.5),
+                "marker path, not its bounding box");
             var copy = AnnotationTransform.Clone(rect);
             AnnotationTransform.Move(rect, copy, -300, -250, 500, 500);
             Check(rect.X1 == 0 && rect.Y1 == 0, "keep annotation in bounds");
@@ -72,7 +129,7 @@ namespace DshScreenKit
             Check(TextTransform.Rotate(new Point(), 0, 40, 0, 110, true) == -165, "rotation snap and wrap");
             var history = new AnnotationHistory();
             history.Commit(line);
-            Check(history.DeleteLast() && history.CanUndo && history.Undo() && history.Items[0] == line, "undo final deletion");
+            Check(history.Delete(line) && history.CanUndo && history.Undo() && history.Items[0] == line, "undo final deletion");
             history.Commit(rect);
             Check(history.Undo() && history.Redo() && history.Items[1] == rect, "redo in order");
             int index = history.BeginTextEdit(line);
@@ -81,8 +138,14 @@ namespace DshScreenKit
             history.Undo();
             history.Commit(line);
             Check(history.RedoCount == 0, "invalidate redo after commit");
-            for (int i = 0; i < 110; i++) history.Commit(AnnotationTransform.Clone(rect));
-            Check(history.Items.Count == 100 && history.Clear() && !history.CanUndo, "bounded undo");
+            for (int i = 0; i < 110; i++) history.Commit(new ScreenshotAnnotation { X1 = i });
+            Check(history.Items.Count == 100 && history.Items[0].X1 == 10, "bounded document");
+            for (int i = 0; i < 100; i++) Check(history.Undo(), "bounded undo");
+            Check(!history.CanUndo && history.Items.Count == 12, "evicted layers restored at correct indices");
+            for (int i = 0; i < 100; i++) Check(history.Redo(), "bounded redo");
+            Check(history.Items.Count == 100 && history.Items[0].X1 == 10 && history.Items[99].X1 == 109,
+                "redo restores layer order at capacity");
+            Check(history.Clear() && !history.CanUndo && history.RedoCount == 0, "clear history");
         }
 
         private static void VerifySession()

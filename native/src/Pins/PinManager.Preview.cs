@@ -11,7 +11,14 @@ namespace DshScreenKit
 
         internal void ClosePreview()
         {
+            StopDissolve();
             if (_preview != null) _preview.Close();
+        }
+
+        private bool PlayDissolve(PinPreviewWindow window, bool pin)
+        {
+            if (_preview == null || !window.Presented) return false;
+            return TryDissolve(() => window.CaptureDissolve(_preview.Work, pin, _cfg.PinDissolveDistance));
         }
 
         // Called by the existing mouse hook on the dispatcher thread. Keep
@@ -66,18 +73,23 @@ namespace DshScreenKit
 
         private void OnPreviewHotkey()
         {
-            if (!CanPreview()) return;
+            Native.POINT cursor;
+            if (CanPreview() && Native.GetCursorPos(out cursor)) OpenPreview(cursor);
+        }
+
+        private void OpenPreview(Native.POINT cursor)
+        {
             try
             {
-                Native.POINT cursor;
                 Native.RECT work, monitor;
                 uint dpi;
-                if (!Native.GetCursorPos(out cursor) || !Native.TryGetWorkArea(cursor, out work, out monitor, out dpi) ||
+                if (!Native.TryGetWorkArea(cursor, out work, out monitor, out dpi) ||
                     work.Width <= 0 || work.Height <= 0)
                     return;
                 ClosePreview();
                 ConfigureHistory();
                 _preview = new PinPreviewController(cursor, work, dpi);
+                _preview.PlayDissolve = PlayDissolve;
                 _preview.Configure(_cfg);
                 _preview.Confirmed += ConfirmPreview;
                 _preview.Closed += PreviewClosed;
@@ -126,6 +138,7 @@ namespace DshScreenKit
                         ShowHiddenPins(existing);
                         SelectPin(existing);
                         existing.Repin(image, position, transition);
+                        existing.HistoryTicket = item.Ticket;
                         _pins.Remove(existing);
                         _pins.Add(existing);
                     }
@@ -133,7 +146,7 @@ namespace DshScreenKit
                     {
                         var pin = PinBitmap(image, position.X, position.Y, 1.0, "history", transition);
                         if (pin == null) { session.Close(); return; }
-                        pin.HistoryFilePath = item.Path;
+                        pin.HistoryTicket = item.Ticket;
                         // Dispatch before yielding back to the next hotkey. A
                         // cancelled/failed preview never touches Alt+W's cache.
                         Observe(_history.Reserve(item.Path), null, "recall");

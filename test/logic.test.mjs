@@ -2,6 +2,7 @@ import test from 'node:test'
 import { LEGACY_TARGETS, UI_LANGUAGES, resolveUiLanguage } from '../languages.js'
 import assert from 'node:assert/strict'
 import { DEFAULT_CURVES, curveProgress, parseCurves } from '../config/preview-curves.js'
+import { dissolveNoise, pixelRank } from '../client/components/dissolveNoise.js'
 import {
   BUILTIN_TRANSLATION_PROMPT,
   DEFAULTS,
@@ -182,7 +183,18 @@ test('recording quality defaults to HD and only accepts supported levels', () =>
 
 test('helperConfig exposes only helper keys', () => {
   const helper = helperConfig({ ...DEFAULTS, model: 'x', translatePrompt: 'secret' })
-  assert.deepEqual(Object.keys(helper).sort(), ['appearance', 'autoCapture', 'enabled', 'hotkey', 'pinClickThroughHotkey', 'pinHistoryRetention', 'pinHotkey', 'pinPreviewCurves', 'pinPreviewExpandAuto', 'pinPreviewExpandMs', 'pinPreviewHotkey', 'pinPreviewInfo', 'pinPreviewPressMs', 'pinSaveDir', 'recordingHotkey', 'recordingQuality', 'recordingSaveDir', 'screenshotAutoCopy', 'screenshotEnabled', 'screenshotHotkey', 'screenshotStrokeWidth', 'screenshotTextFontFamily', 'screenshotTextFontSize', 'showSource', 'skipDSH', 'targetLanguage', 'toolbarTimeoutSeconds', 'uiLanguage'])
+  assert.deepEqual(Object.keys(helper).sort(), [
+    'appearance', 'autoCapture', 'enabled', 'hotkey', 'pinClickThroughHotkey',
+    'pinDissolveDensity', 'pinDissolveDirection', 'pinDissolveDistance', 'pinDissolveDurationMs',
+    'pinDissolveEnabled', 'pinDissolveFade', 'pinDissolveFollowSystem', 'pinDissolveOffsetX', 'pinDissolveOffsetY',
+    'pinDissolvePattern', 'pinDissolveSizeTenths', 'pinDissolveStaggerMs', 'pinDissolveSwirl',
+    'pinDissolveTearScale', 'pinDissolveVariation', 'pinDissolveWind',
+    'pinHistoryRetention', 'pinHotkey', 'pinPreviewCurves', 'pinPreviewExpandAuto', 'pinPreviewExpandMs',
+    'pinPreviewHotkey', 'pinPreviewInfo', 'pinPreviewPressMs', 'pinSaveDir', 'recordingHotkey',
+    'recordingQuality', 'recordingSaveDir', 'screenshotAutoCopy', 'screenshotEnabled', 'screenshotHotkey',
+    'screenshotStrokeWidth', 'screenshotTextFontFamily', 'screenshotTextFontSize', 'showSource', 'skipDSH',
+    'targetLanguage', 'toolbarTimeoutSeconds', 'uiLanguage',
+  ])
   assert.equal(helper.pinPreviewPressMs, 40)
   assert.equal(helper.pinPreviewExpandMs, 100)
   assert.equal(helper.pinPreviewExpandAuto, false)
@@ -198,6 +210,71 @@ test('helperConfig exposes only helper keys', () => {
   assert.equal(helper.screenshotStrokeWidth, 6)
   assert.equal(helper.screenshotTextFontSize, 30)
   assert.equal(helper.screenshotTextFontFamily, 'Microsoft YaHei UI')
+})
+
+test('dissolve preview keeps each pattern stable and breaks up adjacent pixels independently', () => {
+  function sampler(seed) {
+    return dissolveNoise(1600, 1360, () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
+  }
+  const first = sampler(1363), slow = sampler(1363), replay = sampler(1364)
+  let nearby = 0, changed = 0
+  for (let y = 0; y < 1360; y += 47) {
+    for (let x = 0; x < 1600; x += 53) {
+      const point = first(x, y)
+      assert.deepEqual(slow(x, y), point)
+      nearby += Math.abs(point.shape - first(x + 1, y).shape)
+      changed += Math.abs(point.shape - replay(x, y).shape)
+    }
+  }
+  assert.ok(nearby > 0 && changed > nearby * 6)
+  const ranks = Array.from({ length: 64 }, (_, i) => pixelRank(85000 + i, 1363))
+  assert.ok(ranks.every(n => n >= 0 && n < 256))
+  assert.ok(new Set(ranks).size > 40)
+})
+
+test('tear scale keeps its centre fixed and offsets follow the image axes without changing wind', () => {
+  const sample = cfg => dissolveNoise(1600, 960, () => .313, cfg)
+  const normal = sample({ pinDissolveTearScale: 100 })
+  assert.deepEqual(sample({})(1212, 360), sample({ pinDissolveTearScale: 300 })(1212, 360))
+  for (const pinDissolveTearScale of [25, 100, 300]) {
+    const base = sample({ pinDissolveTearScale })
+    const cfg = { pinDissolveTearScale, pinDissolveOffsetX: 25, pinDissolveOffsetY: -10 }
+    const moved = sample(cfg)
+    assert.deepEqual(base(800, 480), normal(800, 480))
+    assert.equal(moved(1200, 384).shape, normal(800, 480).shape)
+    assert.equal(moved(1212, 360).shape, normal(800 + 1200 / pinDissolveTearScale, 480 - 2400 / pinDissolveTearScale).shape)
+    const { shape, ...wind } = moved(1212, 360)
+    assert.deepEqual({ ...wind, shape }, { ...normal(1212, 360), shape })
+    assert.deepEqual(sample({ ...cfg, pinDissolvePattern: 'together' })(1212, 360), normal(1212, 360))
+  }
+})
+
+test('preview and pin dissolve keep valid preferences and default missing or malformed fields independently', () => {
+  const defaults = helperConfig({})
+  assert.equal(defaults.pinDissolveEnabled, true)
+  assert.equal(defaults.pinDissolveFollowSystem, true)
+  assert.equal(helperConfig({ pinDissolveFollowSystem: false }).pinDissolveFollowSystem, false)
+  assert.equal(helperConfig({ pinDissolveEnabled: false }).pinDissolveEnabled, false)
+  for (const [suffix, min, initial, max] of [
+    ['DurationMs', 200, 600, 1500], ['SizeTenths', 5, 12, 60], ['Density', 10, 50, 100],
+    ['Distance', 20, 300, 300], ['Wind', 0, 80, 100], ['Swirl', 0, 85, 100], ['Fade', 0, 10, 100],
+    ['Variation', 0, 60, 100], ['StaggerMs', 0, 0, 200], ['TearScale', 25, 300, 300],
+    ['OffsetX', -100, 0, 100], ['OffsetY', -100, 0, 100],
+  ]) {
+    const key = 'pinDissolve' + suffix
+    for (const n of [min, max]) assert.equal(helperConfig({ [key]: n })[key], n)
+    for (const invalid of [undefined, null, String(max), min - 1, max + 1, min + .5]) {
+      assert.equal(helperConfig({ [key]: invalid })[key], initial)
+    }
+  }
+  for (const [key, initial, choices] of [
+    ['pinDissolveDirection', 'up', ['smart', 'up', 'down', 'left', 'right', 'outward']],
+    ['pinDissolvePattern', 'edges', ['patches', 'center', 'edges', 'together']],
+  ]) {
+    for (const n of choices) assert.equal(helperConfig({ [key]: n })[key], n)
+    assert.equal(helperConfig({ [key]: 'bad' })[key], initial)
+    assert.equal(defaults[key], initial)
+  }
 })
 
 test('automatic requests use the interface language and manual requests keep their region', () => {

@@ -7,20 +7,22 @@ namespace DshScreenKit
 {
     internal sealed class PinHistoryTicket
     {
-        // The serial file queue resolves this path before processing a close
-        // or recall queued while the PNG was still being encoded.
+        // The serial file queue resolves the ticket before a close or delete
+        // queued while the PNG was still being encoded.
         public volatile string Path;
+        public string Receipt;
     }
 
     internal sealed class PinHistoryEntry
     {
-        public readonly string HistoryPath;
+        public readonly PinHistoryTicket Ticket;
+        public string HistoryPath { get { return Ticket.Path; } }
         public BitmapSource Image;
         public double Opacity;
         public string Source;
         public long Length, LastWrite;
 
-        public PinHistoryEntry(string path) { HistoryPath = path; }
+        public PinHistoryEntry(PinHistoryTicket ticket) { Ticket = ticket; }
 
         public bool Matches(FileInfo info)
         {
@@ -73,13 +75,14 @@ namespace DshScreenKit
             }
         }
 
-        public void Close(string path, BitmapSource image, double opacity, string source)
+        public void Close(PinHistoryTicket ticket, BitmapSource image, double opacity, string source)
         {
+            string path = ticket.Path;
             if (!ContainsPath(path)) return;
             Forget(path);
             var info = new FileInfo(path);
             if (!info.Exists) return;
-            var item = new PinHistoryEntry(path) { Source = source, Opacity = opacity,
+            var item = new PinHistoryEntry(ticket) { Source = source, Opacity = opacity,
                 Length = info.Length, LastWrite = info.LastWriteTimeUtc.Ticks };
             long size = image == null ? 0 : PinImageService.Size(image);
             if (image != null && size <= MaxPixelsBytes) { item.Image = image; _bytes += size; }
@@ -154,7 +157,7 @@ namespace DshScreenKit
                 }
                 var cached = _closed.Find(e => string.Equals(e.HistoryPath, path, StringComparison.OrdinalIgnoreCase));
                 if (cached != null && !cached.Matches(info)) { Forget(path); Add(path); cached = null; }
-                yield return cached ?? new PinHistoryEntry(path);
+                yield return cached ?? new PinHistoryEntry(new PinHistoryTicket { Path = path });
             }
         }
     }

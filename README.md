@@ -1,10 +1,12 @@
 # Translate, Screenshot & Record · dsh-screenkit
 
-**English** · [简体中文](README.zh.md) · **v1.3.8** · [Changelog](CHANGELOG.md) · [Settings](#settings) · [Troubleshooting](#troubleshooting)
+**English** · [简体中文](README.zh.md) · **v1.4.0** · [Changelog](CHANGELOG.md) · [Settings](#settings) · [Troubleshooting](#troubleshooting)
 
 **Translate selected text, take screenshots and record your screen** with one DeepSeek Harness (DSH) plugin for Windows. Select text to translate it, copy the original or review your history. The interface and translation targets support 66 languages and regional variants. Press `Alt+Q` to capture, annotate and pin screenshots, or `Alt+R` to select an area for an MP4 video or animated GIF.
 
 Translation uses the model configured in DSH. Screenshots, pinned images, recordings and history stay on your device.
+
+**New in this release**　[Edit earlier annotations](#adjust-the-region-and-annotations) and preview the brush width. Right-click a [pinned screenshot](#pin-images) to move its history file to the Recycle Bin. You can also preview, adjust or turn off the [particle dissolve](#particle-dissolve) when closing the preview or a pin.
 
 | Task | Default action |
 | --- | --- |
@@ -19,7 +21,7 @@ Translation uses the model configured in DSH. Screenshots, pinned images, record
 ## Installation
 
 1. Use Windows 10/11 x64 with .NET Framework 4.8 and a DSH version compatible with `^0.3.0-rc.2 || ^0.4.0-alpha.1`.
-2. Download and extract the [complete v1.3.8 plugin ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.8/dsh-screenkit-v1.3.8.zip). In DSH, open **Plugins → Add plugin** and select the extracted `dsh-screenkit` folder containing `package.json` and `cordis.patch.yml`.
+2. Download and extract the [complete v1.4.0 plugin ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.4.0/dsh-screenkit-v1.4.0.zip). In DSH, open **Plugins → Add plugin** and select the extracted `dsh-screenkit` folder containing `package.json` and `cordis.patch.yml`.
 3. Enable **Translate, Screenshot & Record**. The archive includes the Windows helper. DSH starts it automatically and a tray icon appears when it is ready.
 
 The plugin ID, the folder inside the ZIP and the default data folder are all named `dsh-screenkit`. The Windows helper is `native\dsh-screenkit.exe`.
@@ -130,7 +132,9 @@ Press `Alt+Q` or choose **Screenshot** from the tray. Once the desktop freezes, 
 
 - **Move or reselect.** Click the active tool again to stop drawing. Drag inside the selection to move it. Clicking outside restores the selection on release. Drag outside to select a new area. Annotations stay in place. Parts outside the selection appear dimmed and are excluded from the export.
 - **Fine-tune by one pixel.** Use the arrow keys to move the selection, `Ctrl+Arrow` to expand it and `Shift+Arrow` to shrink it.
-- **Edit a mark.** Drag the last non-text annotation to move it, use its handles to resize it or press `Delete` to remove it. Click previously committed text to edit it again. Use `Ctrl+Z` to undo, `Ctrl+Y` to redo and `Ctrl+Shift+Z` to clear all annotations.
+- **Preview the brush width.** The pencil, marker and eraser show a circle that matches the stroke width. Use the wheel, `1` / `2` or `[` / `]` to change the width. While dragging, this changes the entire stroke in progress. Four short guides surround tips of 1–4 px. The circle, crosshair and I-beam invert the background pixel by pixel. The crosshair has a 3 px stroke and a 1 px dark outline.
+- **Edit a mark.** New shapes and strokes start without handles. Click an existing mark to show its handles or drag it directly. Click the outline of a hollow shape or the interior of a filled shape. The topmost visible mark wins at overlaps. Drag a handle to resize, press `Delete` to remove the selection or click empty space to deselect. Click text to edit it. Dragging with the eraser always erases.
+- **Undo and redo.** Each drawing, move, resize, deletion or committed text edit counts as one step. Selecting a mark leaves the history intact. Use `Ctrl+Z` to undo, `Ctrl+Y` to redo and `Ctrl+Shift+Z` to clear all annotations and history.
 
 | Tool | Controls |
 | --- | --- |
@@ -168,8 +172,10 @@ Capture a region and press `Alt+W` to pin it. Press `Alt+Q` again to capture a s
 | `Ctrl+wheel` or hold `Ctrl` and press `+` / `-` | Adjust opacity from 10% to 100% |
 | `1` / `2` and `3` / `4` | Rotate 90° clockwise or anticlockwise, or flip horizontally or vertically |
 | Middle-click | Reset size and opacity to 100%, keeping the top-left corner fixed and preserving rotation and flips |
-| Right-click | Copy, save as PNG, toggle click-through or close |
-| Double-click, `Esc` or `Ctrl+W` | Close this pin |
+| Right-click | Copy, save as PNG, toggle click-through, delete or close |
+| Double-click, `Esc` or `Ctrl+W` | Close the pin and keep its history |
+
+Right-click and choose **Delete** to move the screenshot’s history PNG to the Windows Recycle Bin and close the pin. Copies made with **Save as** stay in place. If Windows cannot recycle the file, the pin stays open and you’ll see a warning. Deleting a clipboard pin that has no history file simply dismisses it without saving it or changing the clipboard.
 
 **Copy and Save** preserve the original pixel resolution with rotations and flips applied. The display scale, opacity, border, glow and percentage label stay out of the output.
 
@@ -218,6 +224,20 @@ Use the **Duration** slider or enter whole milliseconds. Pressing Enter or leavi
 Select **Auto** to vary the expansion time from 190 to 280 ms with the zoom ratio. Select it again to recall the last fixed duration. The approximate 233 ms shown in automatic mode is for the sample image. Choose **0.25×** to slow down the sample only. **Reset both** restores the original durations and curves.
 
 ![Preview to pin settings with the expansion curve and a replayable sample](docs/screenshots/pin-curves-en.png)
+
+### Particle dissolve
+
+Moving the pointer away leaves the preview open. Click outside or in an empty area, right-click or press `Esc` to dissolve all visible thumbnails, the outline and the label into particles sampled from the preview. Click the selected image or press `Enter` to pin it with the existing transition. With **Smart** direction, the images above it drift up and those below it drift down. You can immediately drag or zoom the pin and use the window underneath. The effect leaves files and history order intact.
+
+Double-click a pin, press `Esc` or `Ctrl+W`, or choose **Close** from the context menu to dissolve it in place. You can recall it from history. Choosing **Delete** starts the same effect once the screenshot moves to the Recycle Bin. If the move fails, the pin stays open.
+
+In **Settings → Screenshot → Particle dissolve**, **Default** starts all images together. They dissolve inward from the edges over 600 ms. Particles drift up at 50% density with 85% swirl strength. **Fluid dissolve**, **Fine dust**, **Windswept sand** and **Instant burst** remain available. **Advanced settings** adds direction, pattern, swirl strength, fade speed, size variation and image stagger. A single pin ignores stagger.
+
+Under **Advanced settings**, **Tear scale** ranges from fine detail at 25% to large patches at 300%. The default is 300%. At 100%, the pattern uses the automatic scale for each image. **X offset** and **Y offset** move the pattern and its zoom centre by a percentage of the image width and height. Positive values move right and down. At zero offset the pattern scales around the centre of the image. The preview holds the same moment as you drag any of these sliders. **All at once** disables all three.
+
+Release a slider or commit a number to save it. **Dissolve all**, **Pin selected** and **Close pin** use built-in illustrations. **Replay** generates a new pattern. Change the playback speed to inspect the same pattern in slow motion. The speed only affects the sample. **Reset** restores the dissolve parameters and keeps both switches unchanged. Windows animation settings apply by default. Clear **Follow Windows animation settings** to play the effect when system animations are off.
+
+![Dissolve controls and a sample of a closing pin](docs/screenshots/pin-dissolve-en.png)
 
 ## Screen recording
 
@@ -272,6 +292,7 @@ Open **Plugins → Installed → Translate, Screenshot & Record** in DSH. Below 
 | Screenshot hotkey, Pin hotkey | `Alt+Q` and `Alt+W`. Clear either shortcut to use the tray instead |
 | Screenshot preview hotkey | `Alt+E`. Remap or clear it independently of `Alt+W` |
 | Screenshot preview info | Defaults to **Number only**, including the total. You can hide the label or include the capture time |
+| Particle dissolve | On, follows Windows animations by default. Plays when exiting the preview or closing or deleting a pin |
 | Click-through toggle hotkey | Unset. Toggles the pin under the pointer or restores clicks on all pins if none is underneath |
 | Copy to clipboard on completion | On. Turn off to save PNGs without copying. Explicit copy commands still work |
 | Initial stroke width | 1–24 px, default 6 px. Also sets the initial mosaic size, blur strength and eraser width |

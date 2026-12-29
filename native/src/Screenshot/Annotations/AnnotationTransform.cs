@@ -50,11 +50,26 @@ namespace DshScreenKit
             return c;
         }
 
+        public static bool SameState(ScreenshotAnnotation a, ScreenshotAnnotation b)
+        {
+            if (a.Kind != b.Kind || a.Color != b.Color || a.WidthPx != b.WidthPx || a.Filled != b.Filled) return false;
+            if (a.Kind == ScreenshotTool.Text)
+                return a.Text == b.Text && a.X == b.X && a.Y == b.Y && a.TextWidthPx == b.TextWidthPx &&
+                    a.FontFamily == b.FontFamily && a.FontSizePx == b.FontSizePx && a.Bold == b.Bold &&
+                    a.Italic == b.Italic && a.TextStroke == b.TextStroke && a.AngleDeg == b.AngleDeg;
+            if (a.X1 != b.X1 || a.X2 != b.X2 || a.Y1 != b.Y1 || a.Y2 != b.Y2 ||
+                a.Points.Count != b.Points.Count) return false;
+            for (int i = 0; i < a.Points.Count; i++)
+                if (a.Points[i] != b.Points[i]) return false;
+            return true;
+        }
+
         public static void Restore(ScreenshotAnnotation from, ScreenshotAnnotation to)
         {
             if (from == null || to == null) return;
             to.X1 = from.X1; to.Y1 = from.Y1; to.X2 = from.X2; to.Y2 = from.Y2;
-            to.Points = from.Points != null ? new List<Point>(from.Points) : new List<Point>();
+            if (from.Kind == ScreenshotTool.Pencil || from.Kind == ScreenshotTool.Marker || from.Kind == ScreenshotTool.Eraser)
+                to.Points = new List<Point>(from.Points);
         }
 
         public static void Resize(ScreenshotAnnotation a, ScreenshotAnnotation st, int handle, double dx, double dy, int sw, int sh)

@@ -11,6 +11,7 @@ namespace DshScreenKit
     internal sealed class PinPreviewItem
     {
         public readonly string Path;
+        internal PinHistoryTicket Ticket;
         private readonly long _length, _written;
         private string _timeLabel;
 

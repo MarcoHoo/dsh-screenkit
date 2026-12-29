@@ -80,7 +80,7 @@ namespace DshScreenKit
             _source = null;
         }
 
-        public Drawing GetDrawing(BitmapSource snapshot)
+        public DrawingGroup GetDrawing(BitmapSource snapshot)
         {
             if (_drawing == null || !ReferenceEquals(snapshot, _source))
             {

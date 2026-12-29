@@ -98,15 +98,16 @@ namespace DshScreenKit
             get
             {
                 Cursor c = Cursor;
-                if (c == Cursors.IBeam) return "IBeam";
+                if (c == _cursors.Text) return "IBeam";
                 if (c == Cursors.SizeNWSE) return "SizeNWSE";
                 if (c == Cursors.SizeNESW) return "SizeNESW";
                 if (c == Cursors.Hand) return "Hand";
                 if (c == Cursors.Arrow) return "Arrow";
-                if (c == Cursors.Cross) return "Cross";
+                if (c == _cursors.Cross) return "Cross";
                 if (c == Cursors.SizeAll) return "SizeAll";
                 if (c == Cursors.SizeWE) return "SizeWE";
                 if (c == Cursors.SizeNS) return "SizeNS";
+                if (_cursors.IsBrush(c)) return "Brush";
                 return "Other";
             }
         }

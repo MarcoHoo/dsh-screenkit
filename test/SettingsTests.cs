@@ -62,6 +62,24 @@ namespace DshScreenKit
             Check(cfg.PinPreviewHotkey == "Alt+E", "legacy configuration keeps the preview default");
             Check(cfg.PinPreviewInfo == "index", "legacy configuration displays number and total");
             Check(cfg.PinPreviewCurves == SettingDefaults.DefaultPinPreviewCurves, "legacy preview timing");
+            Check(cfg.PinDissolveEnabled && cfg.PinDissolveFollowSystem && cfg.PinDissolveDurationMs == 600 &&
+                cfg.PinDissolveDirection == "up" && cfg.PinDissolveSizeTenths == 12 && cfg.PinDissolveDensity == 50 &&
+                cfg.PinDissolveDistance == 300 && cfg.PinDissolveWind == 80 && cfg.PinDissolvePattern == "edges" &&
+                cfg.PinDissolveTearScale == 300 && cfg.PinDissolveOffsetX == 0 && cfg.PinDissolveOffsetY == 0 &&
+                cfg.PinDissolveSwirl == 85 && cfg.PinDissolveFade == 10 && cfg.PinDissolveVariation == 60 &&
+                cfg.PinDissolveStaggerMs == 0, "shared preview and pin particle defaults");
+            Apply(copy, @"{""pinDissolveEnabled"":false,""pinDissolveFollowSystem"":false,""pinDissolveDurationMs"":1500,
+                ""pinDissolveDistance"":300,""pinDissolveWind"":0,""pinDissolveSizeTenths"":5,
+                ""pinDissolveTearScale"":25,""pinDissolveOffsetX"":-100,""pinDissolveOffsetY"":100,
+                ""pinDissolveDirection"":""left"",""pinDissolvePattern"":""edges"",""pinDissolveStaggerMs"":200}");
+            Apply(copy, @"{""pinDissolveDurationMs"":1501,""pinDissolveDistance"":19,""pinDissolveWind"":0.5,
+                ""pinDissolveTearScale"":301,""pinDissolveOffsetX"":-101,""pinDissolveOffsetY"":100.5,
+                ""pinDissolveSizeTenths"":61,""pinDissolveDirection"":""auto"",""pinDissolvePattern"":""invalid""}");
+            Check(!copy.PinDissolveEnabled && !copy.PinDissolveFollowSystem && copy.PinDissolveDurationMs == 1500 &&
+                copy.PinDissolveDistance == 300 && copy.PinDissolveWind == 0 && copy.PinDissolveSizeTenths == 5 &&
+                copy.PinDissolveTearScale == 25 && copy.PinDissolveOffsetX == -100 && copy.PinDissolveOffsetY == 100 &&
+                copy.PinDissolveDirection == "left" && copy.PinDissolvePattern == "edges" && copy.PinDissolveStaggerMs == 200,
+                "preserve valid dissolve settings after invalid updates");
             Check(cfg.PinPreviewPressMs == 40 && !cfg.PinPreviewExpandAuto && cfg.PinPreviewExpandMs == 100,
                 "default fixed durations");
             Apply(copy, @"{""pinPreviewPressMs"":80,""pinPreviewExpandMs"":233,""pinPreviewExpandAuto"":true}");

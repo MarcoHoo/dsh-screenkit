@@ -67,6 +67,50 @@ namespace DshScreenKit
             }
         }
 
+        private static string StoredReceipt(string name)
+        {
+            int end = Prefix.Length + DateFormat.Length;
+            if (name.Length != end + 33 || name[end] != '_') return null;
+            string suffix = name.Substring(end + 1);
+            return IsReceipt(suffix) ? suffix : null;
+        }
+
+        // Older PNGs lack a receipt in their name. Bind an explicit user
+        // delete to the exact file read for the pin, without making that
+        // file eligible for automatic cleanup.
+        internal static string PinReceipt(string path, FileStream source = null)
+        {
+            string name = Path.GetFileNameWithoutExtension(path);
+            string stored = StoredReceipt(name);
+            if (stored != null || source == null) return stored;
+            try
+            {
+                FileIdentity info;
+                if (Identify(source.SafeFileHandle, out info))
+                    return Receipt(source, info, Path.GetDirectoryName(path), name);
+            }
+            catch (Exception ex) { Log.Warn("pin receipt unavailable: " + ex.GetType().Name); }
+            finally { source.Position = 0; }
+            return null;
+        }
+
+        internal static bool MatchesPin(PinHistoryTicket ticket)
+        {
+            string path = ticket.Path;
+            if (ticket.Receipt == null || !IsHistory(path)) return false;
+            string name = Path.GetFileNameWithoutExtension(path);
+            string stem = StoredReceipt(name) == null ? name : name.Substring(0, Prefix.Length + DateFormat.Length);
+            // Deny writes and renames throughout the hash check. Release
+            // the handle before the Shell moves the verified file.
+            using (var handle = OpenFile(path, ReadAndDelete, 1, IntPtr.Zero, 3, OpenReparsePoint, IntPtr.Zero))
+            {
+                FileIdentity info;
+                if (handle.IsInvalid || !Identify(handle, out info)) return false;
+                using (var file = new FileStream(handle, FileAccess.Read))
+                    return Receipt(file, info, Path.GetDirectoryName(path), stem) == ticket.Receipt;
+            }
+        }
+
         public static bool TryRemove(string directory, string path, DateTime cutoffUtc)
         {
             try
@@ -75,7 +119,8 @@ namespace DshScreenKit
                     directory, StringComparison.OrdinalIgnoreCase)) return false;
                 string name = Path.GetFileNameWithoutExtension(path);
                 int end = Prefix.Length + DateFormat.Length;
-                if (name.Length != end + 33 || !IsReceipt(name.Substring(end + 1))) return false;
+                string expected = StoredReceipt(name);
+                if (expected == null) return false;
                 if (File.GetLastWriteTimeUtc(path) >= cutoffUtc) return false;
                 // Deny writes and renames during the check. Delete by the same
                 // handle so that a replacement file can never be the target.
@@ -86,7 +131,7 @@ namespace DshScreenKit
                     using (var file = new FileStream(handle, FileAccess.Read))
                     {
                         string actual = Receipt(file, info, directory, name.Substring(0, end));
-                        if (!string.Equals(name.Substring(end + 1), actual, StringComparison.Ordinal)) return false;
+                        if (!string.Equals(expected, actual, StringComparison.Ordinal)) return false;
                         byte remove = 1;
                         return SetFileInformationByHandle(handle, FileDispositionInfo, ref remove, 1);
                     }

@@ -1,5 +1,17 @@
 # 更新日志 / Changelog
 
+## v1.4.0 — 2026-12-29
+
+- 截图标注画完后不再自动显示控制柄。点选早先的图形或笔画即可移动、缩放和删除，点文字可重新编辑。每次修改都可单独撤销或重做。
+- 铅笔、马克笔和橡皮擦用圆圈显示实际笔宽。滚轮可在绘制时调整当前笔画。十字、I 形和圆形光标随背景反色，十字主线加粗至 3 px。
+- 贴图右键菜单新增「删除」，将对应的历史 PNG 移入 Windows 回收站。另存的副本不受影响。只想收起贴图时选「关闭」，之后仍可从历史找回。
+- 退出 `Alt+E` 速览、关闭或删除贴图时可播放粒子消散动画。贴出选中图时只有其他缩略图消散。设置中可预览、慢放、调整粒子和撕裂纹理，或关闭特效。默认跟随 Windows 动画设置。
+
+- Draw without handles appearing after each stroke. Select an earlier shape or stroke to move, resize or delete it. Click text to edit it. Each change can be undone or redone separately.
+- Pencil, marker and eraser cursors show the actual stroke width. Scroll while drawing to resize the current stroke. The crosshair, I-beam and brush tip invert the pixels underneath them. The crosshair now has a 3 px stroke.
+- Right-click a pin and choose **Delete** to move its history PNG to the Windows Recycle Bin. Copies saved separately stay in place. Choose **Close** to keep the screenshot in history.
+- Exiting `Alt+E` preview or closing or deleting a pin can now dissolve the image into particles. Pinning the selected image dissolves only its neighbours. Preview the effect in slow motion, adjust the particles and tear pattern or turn it off. By default it follows Windows animation settings.
+
 ## v1.3.8 — 2026-12-27
 
 - 新增「截图速览」。按 `Alt+E` 在鼠标所在显示器浏览全部历史截图，包括已贴出的图片。滚轮切换，单击选中图或按 `Enter` 贴出。再次打开会回到上次退出时选中的图片，即使没有贴图或重启过 DSH。

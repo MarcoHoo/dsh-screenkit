@@ -29,7 +29,6 @@ namespace DshScreenKit
         private long _lastSavedBytes;
         private PinWindow _selectedPin;
 
-        private bool _suppressHistory;
         private string _lastHistorySavedPath = "";
 
         public PinManager(HostBridge host, HelperConfig cfg, Action<string, string> notify, Func<bool> screenshotActive, Func<bool> screenshotPinShortcut)
@@ -65,6 +64,7 @@ namespace DshScreenKit
                 bool folderChanged = initial || previous.PinSaveDir != _cfg.PinSaveDir;
                 bool historyChanged = folderChanged || previous.PinHistoryRetention != _cfg.PinHistoryRetention;
                 if (historyChanged || previous.PinPreviewHotkey != _cfg.PinPreviewHotkey) ClosePreview();
+                if (!DissolveEnabled) StopDissolve();
                 if (folderChanged && !initial) RememberPreview(null);
                 if (_preview != null) _preview.Configure(_cfg);
                 if (!_cfg.ScreenshotEnabled) CloseAllPins();
@@ -208,17 +208,10 @@ namespace DshScreenKit
             {
                 if (pin != null)
                 {
-                    // A creation failure is the only single-window close that
-                    // must not create a new history entry.
-                    bool previous = _suppressHistory;
-                    _suppressHistory = true;
-                    try { ClosePin(pin); }
-                    finally
-                    {
-                        _suppressHistory = previous;
-                        _pins.Remove(pin);
-                        if (_selectedPin == pin) _selectedPin = null;
-                    }
+                    pin.Exit = PinExit.Cleanup;
+                    ClosePin(pin);
+                    _pins.Remove(pin);
+                    if (_selectedPin == pin) _selectedPin = null;
                 }
                 _lastAction = "pin-failed"; _lastError = ex.GetType().Name;
                 Log.Exception("pin create", ex);
@@ -231,7 +224,7 @@ namespace DshScreenKit
             if (pin == null) return;
             _pins.Remove(pin);
             if (ReferenceEquals(_selectedPin, pin)) _selectedPin = null;
-            if (!_suppressHistory) AddClosedHistory(pin);
+            if (pin.Exit == PinExit.Normal) AddClosedHistory(pin);
             if (_pins.Count == 0) _allHidden = false;
             Log.Info("pin: closed id=" + pin.Id + " remaining=" + _pins.Count);
         }
@@ -248,16 +241,11 @@ namespace DshScreenKit
             PinWindow[] copy = _pins.ToArray();
             _allHidden = false;
             _selectedPin = null;
-            bool previousSuppress = _suppressHistory;
-            _suppressHistory = true;
-            try
+            foreach (var pin in copy)
             {
-                for (int i = 0; i < copy.Length; i++)
-                {
-                    try { copy[i].Close(); } catch { }
-                }
+                pin.Exit = PinExit.Cleanup;
+                ClosePin(pin);
             }
-            finally { _suppressHistory = previousSuppress; }
             _pins.Clear();
             Observe(_history.Reset(), null, "reset");
         }
@@ -275,6 +263,7 @@ namespace DshScreenKit
 
         public void ToggleHideAllPins()
         {
+            StopDissolve();
             if (_pins.Count == 0) return;
             _allHidden = !_allHidden;
             for (int i = 0; i < _pins.Count; i++)

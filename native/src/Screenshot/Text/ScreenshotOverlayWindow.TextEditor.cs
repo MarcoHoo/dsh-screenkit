@@ -51,6 +51,7 @@ namespace DshScreenKit
         {
             if (_textEditing) CommitActiveText();
             EnsureTextDefaults();
+            _selectedAnnotation = null;
             _drag.End();
             _textEditing = true;
             _editingExistingText = existing;
@@ -81,6 +82,8 @@ namespace DshScreenKit
             boxWidthDip = Math.Max(20.0, _textBoxWidthPx / PxPerDip);
 
             TextBox tb = new TextBox();
+            tb.Cursor = _cursors.Text;
+            tb.ForceCursor = true;
             tb.FontFamily = Ui.Font;
             tb.FontSize = Math.Max(1.0, _textFontSizePx / PxPerDip);
             tb.FontWeight = FontWeights.Normal;
@@ -306,12 +309,14 @@ namespace DshScreenKit
                 if (text.Trim().Length > 0)
                 {
                     ScreenshotAnnotation a = MakeTextAnnotation(tb);
-                    _history.Commit(a, editingExisting != null ? editingIndex : -1);
+                    if (editingExisting == null) _history.Commit(a);
+                    else _history.CommitTextEdit(editingExisting, editingIndex, a);
                     Log.Info("screenshot: text style font=" + _textFontFamily + " size=" + FormatFontSize(_textFontSizePx) + "px bold=" + _textBold + " italic=" + _textItalic + " stroke=" + _textStroke + " angle=" + Math.Round(_textAngleDeg, 1) + " width=" + Math.Round(_textBoxWidthPx, 1));
 
                 }
                 else if (editingExisting != null)
                 {
+                    _history.CommitTextEdit(editingExisting, editingIndex, null);
                     Log.Info("screenshot: existing text annotation removed (empty) total=" + _annotations.Count);
                 }
             }

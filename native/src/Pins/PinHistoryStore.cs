@@ -49,6 +49,7 @@ namespace DshScreenKit
                 string path = PinImageService.SaveHistory(image, cache.DirectoryPath, stem, encoded);
                 if (ticket != null)
                 {
+                    ticket.Receipt = PinHistoryCleanup.PinReceipt(path);
                     ticket.Path = path;
                     _open.Add(path);
                 }
@@ -74,9 +75,26 @@ namespace DshScreenKit
             {
                 if (string.IsNullOrEmpty(ticket.Path)) return false;
                 _open.Remove(ticket.Path);
-                if (cache == _cache) cache.Close(ticket.Path, image, opacity, origin);
+                if (cache == _cache) cache.Close(ticket, image, opacity, origin);
                 return true;
             };
+        }
+
+        public Task<bool> Recycle(PinHistoryTicket ticket, Func<string, bool> move = null)
+        {
+            if (move == null) move = PinRecycleBin.Move;
+            // Resolve the original path on the writer, even if the user
+            // switched history folders while this pin was open.
+            return _files.Run(delegate
+            {
+                string path = ticket.Path;
+                if (string.IsNullOrEmpty(path) || !_open.Contains(path) || !PinHistoryCleanup.MatchesPin(ticket))
+                    return false;
+                if (!move(path)) return false;
+                _open.Remove(path);
+                _cache.Forget(path);
+                return true;
+            });
         }
 
         public Task<bool> Reserve(string path)
@@ -123,8 +141,10 @@ namespace DshScreenKit
             {
                 if (stop.IsCancellationRequested || cache != _cache ||
                     !cache.ContainsPath(item.Path) || _open.Contains(item.Path) != repin || !item.Unchanged()) return null;
-                var image = PinImageService.Load(item.Path);
+                var ticket = new PinHistoryTicket { Path = item.Path };
+                var image = PinImageService.Load(ticket);
                 if (stop.IsCancellationRequested || cache != _cache || !item.Unchanged()) return null;
+                item.Ticket = ticket;
                 return image;
             });
         }
@@ -143,7 +163,7 @@ namespace DshScreenKit
                         string path = entry.HistoryPath;
                         try
                         {
-                            var image = entry.Image ?? PinImageService.Load(path);
+                            var image = entry.Image ?? PinImageService.Load(entry.Ticket);
                             if (!File.Exists(path)) { cache.Forget(path); continue; }
                             if (cache != _cache) return null;
                             // Reserve on the worker before the UI dispatcher opens

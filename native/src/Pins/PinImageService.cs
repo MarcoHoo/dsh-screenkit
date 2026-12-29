@@ -39,10 +39,11 @@ namespace DshScreenKit
             }
         }
 
-        public static BitmapSource Load(string path)
+        public static BitmapSource Load(PinHistoryTicket ticket)
         {
-            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (var stream = new FileStream(ticket.Path, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
+                ticket.Receipt = PinHistoryCleanup.PinReceipt(ticket.Path, stream);
                 var image = new BitmapImage();
                 image.BeginInit();
                 image.CacheOption = BitmapCacheOption.OnLoad;

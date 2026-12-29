@@ -26,6 +26,22 @@
 
 `pinPreviewPressMs` 为回缩时长，整数 20–200，默认 40。`pinPreviewExpandMs` 为手动放大时长，整数 50–500，默认 100。单位均为毫秒。`pinPreviewExpandAuto` 默认为 `false`。启用后，按实际放大倍率计算 190–280 毫秒的时长，同时保留手动值。用户调整放大时长时将新数值与 `pinPreviewExpandAuto=false` 一同提交。助手忽略超出范围或类型错误的增量更新。
 
+退出速览、关闭贴图或成功删除贴图时，助手读取同一组消散参数。预设只批量写入外观参数，示例图、慢放倍率和预设名称留在设置页。粒子和截图像素都留在本机，不经过插件通信通道。
+
+| 字段 | 范围或取值 | 默认值 |
+| --- | --- | --- |
+| `pinDissolveEnabled`、`pinDissolveFollowSystem` | 布尔值，分别控制粒子效果和是否跟随 Windows 动画设置 | 均为 `true` |
+| `pinDissolveDurationMs` | 单张时长 200–1500 毫秒 | 600 |
+| `pinDissolveSizeTenths` | 5–60，单位为 0.1 个逻辑像素 | 12 |
+| `pinDissolveDensity` | 密度 10–100% | 50 |
+| `pinDissolveDistance` | 20–300 个逻辑像素 | 300 |
+| `pinDissolveWind`、`pinDissolveSwirl`、`pinDissolveFade`、`pinDissolveVariation` | 气流扰动、旋涡强度、淡出速度、大小随机度，均为 0–100% | 80、85、10、60 |
+| `pinDissolveDirection` | `smart`、`up`、`down`、`left`、`right`、`outward` | `up` |
+| `pinDissolvePattern` | `patches`、`center`、`edges`、`together` | `edges` |
+| `pinDissolveTearScale` | 撕裂尺度 25–300%，相对每张图的自动尺度，绕偏移后的中心缩放 | 300 |
+| `pinDissolveOffsetX`、`pinDissolveOffsetY` | 撕裂纹理在图像宽、高方向上的偏移，各 −100% 至 100%，正值向右、向下。`together` 忽略尺度和偏移 | 0、0 |
+| `pinDissolveStaggerMs` | 首尾图片起始时间差 0–200 毫秒。单张无额外等待 | 0 |
+
 ## 翻译
 
 ```json

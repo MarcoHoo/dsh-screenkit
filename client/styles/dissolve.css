@@ -1,0 +1,169 @@
+.dsh-screenkit-dissolve { container-type: inline-size; overflow-wrap: anywhere; text-align: start; }
+.dsh-screenkit-dissolve .dsh-screenkit-advancedTitle { flex-shrink: 0; max-width: 75%; }
+.dsh-screenkit-dissolve .dsh-screenkit-advancedBody { padding-bottom: 16px; }
+.dsh-screenkit-dissolve .dsh-screenkit-row { padding: 7px 0; border: none; flex-wrap: nowrap; }
+.dsh-screenkit-dissolve .dsh-screenkit-control { width: auto; direction: ltr; }
+.dsh-screenkit-dissolve .dissolve-motion {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 12px;
+  padding: 2px 0 13px;
+  margin-bottom: 14px;
+  border-bottom: .5px solid var(--dsw-alias-border-l1);
+}
+.dsh-screenkit-dissolve .dissolve-motion input { margin: 0; accent-color: var(--dsw-alias-brand-primary); }
+.dsh-screenkit-dissolve .dissolve-motion .dsh-screenkit-hint { margin: 0; }
+.dsh-screenkit-dissolve .dissolve-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.13fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  font-size: 12.5px;
+}
+.dsh-screenkit-dissolve .dissolve-preview {
+  position: sticky;
+  top: 12px;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.dsh-screenkit-dissolve .dissolve-preview canvas {
+  width: 100%;
+  max-height: 270px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: radial-gradient(#a6c3ff22 .8px, transparent 1px) 50% 50% / 15px 15px,
+    radial-gradient(ellipse at 50% 86%, #3a4d78, #1b2842 72%, #162036);
+}
+.dsh-screenkit-dissolve .dsh-screenkit-segmented { min-width: 0; width: auto; }
+.dsh-screenkit-dissolve .dsh-screenkit-segment {
+  flex: 1;
+  height: auto;
+  min-height: 26px;
+  padding: 4px 8px;
+  line-height: 18px;
+  white-space: normal;
+}
+.dsh-screenkit-dissolve :is(.dissolve-presets, .dissolve-playback) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.dsh-screenkit-dissolve :is(.dissolve-reset, .dissolve-replay) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: var(--dsw-alias-brand-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 8px;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.dsh-screenkit-dissolve .dissolve-reset { color: var(--dsw-alias-label-secondary); }
+.dsh-screenkit-dissolve .dissolve-playback .dsh-screenkit-segment { flex: 1 0 auto; white-space: nowrap; }
+.dsh-screenkit-dissolve :is(.dissolve-replay, .dissolve-reset):enabled:hover { background: var(--dsw-alias-bg-base); }
+.dsh-screenkit-dissolve :is(button, summary, input[type=range]):focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 2px;
+}
+.dsh-screenkit-dissolve .dissolve-columns :disabled { cursor: default; opacity: .5; }
+.dsh-screenkit-dissolve .dissolve-controls { min-width: 0; }
+.dsh-screenkit-dissolve .dissolve-presets { margin-bottom: 8px; }
+.dsh-screenkit-dissolve .dissolve-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 10px;
+  min-width: 0;
+}
+.dsh-screenkit-dissolve .dissolve-choice .dsh-screenkit-selectWrap { flex: 1 1 auto; min-width: 0; }
+.dsh-screenkit-dissolve .dissolve-choice .dsh-screenkit-select {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  font-size: inherit;
+  text-overflow: ellipsis;
+}
+.dsh-screenkit-dissolve .dissolve-presets .dissolve-choice { flex: 1 1 auto; max-width: 100%; }
+.dsh-screenkit-dissolve .dissolve-more .dissolve-choice > span:first-child { min-width: 29%; }
+.dsh-screenkit-dissolve .dissolve-slider {
+  display: grid;
+  grid-template-columns: minmax(64px, .78fr) minmax(0, 1.4fr) 74px;
+  align-items: center;
+  gap: 10px;
+  min-height: 43px;
+  padding-block: 4px;
+}
+.dsh-screenkit-dissolve input[type=range] {
+  width: 100%;
+  margin: 0;
+  height: 24px;
+  accent-color: var(--dsw-alias-brand-primary);
+  cursor: pointer;
+  touch-action: none;
+}
+.dsh-screenkit-dissolve .dissolve-number {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  height: 30px;
+  font-size: 11px;
+  color: var(--dsw-alias-label-secondary);
+  border: .5px solid var(--dsw-alias-border-l1);
+  border-radius: 7px;
+}
+.dsh-screenkit-dissolve .dissolve-number:focus-within { border-color: var(--dsw-alias-brand-primary); }
+.dsh-screenkit-dissolve input[type=number] {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  text-align: center;
+  appearance: textfield;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.dsh-screenkit-dissolve input::-webkit-inner-spin-button { appearance: none; }
+.dsh-screenkit-dissolve .dissolve-more summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+  padding-block: 11px;
+  margin-top: 9px;
+  border-top: .5px solid var(--dsw-alias-border-l1);
+  font-weight: 500;
+}
+.dsh-screenkit-dissolve .dissolve-more summary::-webkit-details-marker { display: none; }
+.dsh-screenkit-dissolve .dissolve-more[open] summary svg { transform: rotate(90deg); }
+.dsh-screenkit-dissolve .dissolve-more .dissolve-choice { margin-bottom: 8px; }
+@container (max-width: 620px) {
+  .dsh-screenkit-dissolve .dissolve-columns { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .dsh-screenkit-dissolve .dsh-screenkit-advancedDesc { display: none; }
+  .dsh-screenkit-dissolve .dsh-screenkit-advancedTitle { max-width: calc(100% - 24px); }
+  .dsh-screenkit-dissolve .dissolve-preview { position: static; }
+  .dsh-screenkit-dissolve .dissolve-preview canvas { max-height: 220px; }
+  .dsh-screenkit-dissolve .dissolve-motion { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .dsh-screenkit-dissolve .dissolve-motion .dsh-screenkit-hint { grid-column: 2; }
+}
+@container (max-width: 340px) {
+  .dsh-screenkit-dissolve .dissolve-slider { grid-template-columns: minmax(0, 1fr) 72px; gap: 0 8px; }
+  .dsh-screenkit-dissolve .dissolve-slider input[type=range] { grid-column: 1 / -1; grid-row: 2; }
+  .dsh-screenkit-dissolve .dissolve-presets .dissolve-choice { flex-basis: 100%; }
+}

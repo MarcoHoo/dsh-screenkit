@@ -80,6 +80,7 @@ if ($TestScreenshots) {
     $sources += Join-Path $root "..\test\ScreenshotModuleTests.cs"
     $sources += Join-Path $root "..\test\PinHistoryTests.cs"
     $sources += Join-Path $root "..\test\PinPreviewTests.cs"
+    $sources += Join-Path $root "..\test\PinDissolveTests.cs"
     $sources += Join-Path $root "..\test\SelectionSafetyTests.cs"
 } elseif ($TestTranslation) {
     $cscArgs += @("/target:exe", "/main:DshScreenKit.TranslationTests")
