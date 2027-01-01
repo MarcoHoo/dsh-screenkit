@@ -21,6 +21,7 @@ namespace DshScreenKit
         private const int MaxWidthPx = SettingDefaults.MaxScreenshotStrokeWidth;
         private const int WidthStepPx = 1;
         private const int DefaultWidthPx = SettingDefaults.DefaultScreenshotStrokeWidth;
+        internal const double ToolbarCornerRadius = 5;
 
         private StackPanel _toolbarStack;
         private Border _stylePanel;
@@ -53,6 +54,29 @@ namespace DshScreenKit
         // ------------------------------------------------------------------
         // toolbar (Snipaste-style main bar + contextual style panel)
         // ------------------------------------------------------------------
+        private static Border ToolbarPanel(FrameworkElement content)
+        {
+            // Border rounds its own fill, but edge buttons need a matching clip.
+            const double innerRadius = ToolbarCornerRadius - 1;
+            content.SizeChanged += delegate
+            {
+                content.Clip = new RectangleGeometry(new Rect(content.RenderSize), innerRadius, innerRadius);
+            };
+            return new Border {
+                Background = BgBrush, BorderBrush = BlueBrush, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(ToolbarCornerRadius), SnapsToDevicePixels = true, Child = content
+            };
+        }
+
+        private static Border StylePanel(FrameworkElement content)
+        {
+            Border panel = ToolbarPanel(content);
+            panel.Height = 33;
+            panel.Margin = new Thickness(0, 4, 0, 0);
+            panel.HorizontalAlignment = HorizontalAlignment.Left;
+            return panel;
+        }
+
         private void RebuildToolbar()
         {
             if (_toolbarStack == null) return;
@@ -171,7 +195,8 @@ namespace DshScreenKit
             y = Math.Max(screen.Top + 4, Math.Min(y, screen.Bottom - th - 4));
             if (_stylePanel != null)
             {
-                // A wide text palette can shift left without moving the primary commands.
+                // Keep the slider and palette visible even on a narrow display.
+                if (_stylePanel.Child is Viewbox) _stylePanel.MaxWidth = Math.Max(1, screen.Right - x - 4);
                 double m = Math.Max(0, Math.Min(CommandOffset, screen.Right - x - 4 - _stylePanel.DesiredSize.Width + _stylePanel.Margin.Left));
                 var inset = _stylePanel.Margin;
                 if (Math.Abs(inset.Left - m) > 0.5) { inset.Left = m; _stylePanel.Margin = inset; }

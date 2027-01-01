@@ -37,14 +37,16 @@ namespace DshScreenKit
             Apply(cfg, @"{""toolbarTimeoutSeconds"":0,""screenshotStrokeWidth"":1,""screenshotTextFontSize"":6}");
             Check(cfg.ToolbarTimeoutSeconds == 0 && cfg.ScreenshotStrokeWidth == 1
                 && cfg.ScreenshotTextFontSize == 6, "inclusive minima");
-            Apply(cfg, @"{""toolbarTimeoutSeconds"":3600,""screenshotStrokeWidth"":24,""screenshotTextFontSize"":300}");
-            Check(cfg.ToolbarTimeoutSeconds == 3600 && cfg.ScreenshotStrokeWidth == 24
+            Apply(cfg, @"{""toolbarTimeoutSeconds"":3600,""screenshotStrokeWidth"":100,""screenshotTextFontSize"":300}");
+            Check(cfg.ToolbarTimeoutSeconds == 3600 && cfg.ScreenshotStrokeWidth == 100
                 && cfg.ScreenshotTextFontSize == 300, "inclusive maxima");
+            Apply(cfg, @"{""screenshotStrokeWidth"":101}");
+            Check(cfg.ScreenshotStrokeWidth == 100, "ignore oversized stroke width");
             foreach (string n in new[] { "-1", "3601", "1.5", "null", "true", @"""10""", "4294967302" })
             {
                 Apply(cfg, "{\"toolbarTimeoutSeconds\":" + n + ",\"screenshotStrokeWidth\":" + n
                     + ",\"screenshotTextFontSize\":" + n + "}");
-                Check(cfg.ToolbarTimeoutSeconds == 3600 && cfg.ScreenshotStrokeWidth == 24
+                Check(cfg.ToolbarTimeoutSeconds == 3600 && cfg.ScreenshotStrokeWidth == 100
                     && cfg.ScreenshotTextFontSize == 300, "ignore malformed numeric update " + n);
             }
 
@@ -62,11 +64,11 @@ namespace DshScreenKit
             Check(cfg.PinPreviewHotkey == "Alt+E", "legacy configuration keeps the preview default");
             Check(cfg.PinPreviewInfo == "index", "legacy configuration displays number and total");
             Check(cfg.PinPreviewCurves == SettingDefaults.DefaultPinPreviewCurves, "legacy preview timing");
-            Check(cfg.PinDissolveEnabled && cfg.PinDissolveFollowSystem && cfg.PinDissolveDurationMs == 600 &&
+            Check(cfg.PinDissolveEnabled && cfg.PinDissolveFollowSystem && cfg.PinDissolveDurationMs == 1000 &&
                 cfg.PinDissolveDirection == "up" && cfg.PinDissolveSizeTenths == 12 && cfg.PinDissolveDensity == 50 &&
                 cfg.PinDissolveDistance == 300 && cfg.PinDissolveWind == 80 && cfg.PinDissolvePattern == "edges" &&
                 cfg.PinDissolveTearScale == 300 && cfg.PinDissolveOffsetX == 0 && cfg.PinDissolveOffsetY == 0 &&
-                cfg.PinDissolveSwirl == 85 && cfg.PinDissolveFade == 10 && cfg.PinDissolveVariation == 60 &&
+                cfg.PinDissolveSwirl == 85 && cfg.PinDissolveFade == 0 && cfg.PinDissolveVariation == 60 &&
                 cfg.PinDissolveStaggerMs == 0, "shared preview and pin particle defaults");
             Apply(copy, @"{""pinDissolveEnabled"":false,""pinDissolveFollowSystem"":false,""pinDissolveDurationMs"":1500,
                 ""pinDissolveDistance"":300,""pinDissolveWind"":0,""pinDissolveSizeTenths"":5,

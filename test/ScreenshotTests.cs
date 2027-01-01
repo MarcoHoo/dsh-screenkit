@@ -86,6 +86,9 @@ namespace DshScreenKit
                 TestDetachedCrop();
                 TestOutsideSelection();
                 TestDrawingCursors();
+                TestBrushOverAnnotations();
+                TestWideStrokes();
+                TestWidthSlider();
                 TestOverlay();
                 TestAnnotationSelection();
                 TestRedaction();
@@ -180,10 +183,10 @@ namespace DshScreenKit
                 Pixel(pin, 0, 0).R == 0 && Pixel(pin, 1, 0).R == 255, "pin pixel mismatch");
         }
 
-        private static ScreenshotOverlayWindow Editor(BitmapSource image)
+        private static ScreenshotOverlayWindow Editor(BitmapSource image, int strokeWidth = 6)
         {
             var bounds = new Native.RECT { Left = -600, Right = 600, Bottom = Height };
-            var w = new ScreenshotOverlayWindow(image, bounds, Theme.Light, true, 6, 30, "Segoe UI");
+            var w = new ScreenshotOverlayWindow(image, bounds, Theme.Light, true, strokeWidth, 30, "Segoe UI");
             var root = (FrameworkElement)w.Content;
             root.Measure(new Size(Width, Height));
             root.Arrange(new Rect(0, 0, Width, Height));
@@ -1083,8 +1086,8 @@ namespace DshScreenKit
                 w.DevWheel(1);
                 Require(w.Cursor == seven, "adjust live brush tip");
                 w.DevPointerUp(600, 300);
-                Require(w.GetAnnotationsCopy()[0].WidthPx == 7 && w.Cursor == Cursors.SizeAll,
-                    "stroke matches tip and remains selectable");
+                Require(w.GetAnnotationsCopy()[0].WidthPx == 7 && w.Cursor == seven,
+                    "pencil keeps its brush cursor over the completed stroke");
                 w.DevActivateTool("marker");
                 w.DevPointerMove(450, 400);
                 Require(w.Cursor == seven, "marker uses true stroke width");
@@ -1092,6 +1095,23 @@ namespace DshScreenKit
                 w.DevPointerMove(450, 300);
                 Require(w.Cursor == seven, "keep brush when crossing ink during drawing");
                 w.DevPointerUp(450, 240);
+                Require(w.Cursor == seven, "marker keeps its brush cursor over the completed stroke");
+                Drag(w, 450, 300, 520, 240);
+                Require(w.AnnotationCount == 3 && w.AnnotationHandleCount == 0 && !w.DevDeleteActive(),
+                    "draw another stroke from the intersection of pencil and marker");
+                w.DevUndo();
+                w.DevActivateTool("rectangle");
+                foreach (var point in new[] { new Point(500, 300), new Point(450, 270) })
+                {
+                    int x = (int)point.X, y = (int)point.Y;
+                    w.DevPointerMove(x, y);
+                    Require(w.Cursor == cross, "fixed strokes do not change the drawing cursor");
+                    Drag(w, x, y, x, y);
+                    Require(w.ActiveAnnotationKind == "none" && w.AnnotationHandleCount == 0 && w.CanRedo,
+                        "clicking fixed ink leaves selection empty and redo intact");
+                }
+                w.DevRedo();
+                Require(w.AnnotationCount == 3 && w.AnnotationHandleCount == 0, "redo restores fixed ink");
                 w.DevActivateTool("eraser");
                 Require(w.Cursor == seven, "eraser cursor over existing ink");
                 w.DevPointerMove(50, 50);
@@ -1107,7 +1127,7 @@ namespace DshScreenKit
                 Require(w.Cursor == text && w.DevSetTextAndCommit("abc"), "text editing cursor");
                 w.DevActivateTool("pencil");
                 w.DevPointerMove(310, 215);
-                Require(w.Cursor == text, "existing text keeps the editing cursor");
+                Require(w.Cursor == seven, "pencil stays a brush over existing text");
                 w.DevPointerMove(800, 200);
                 w.SetExporting(true);
                 Require(w.Cursor == Cursors.Wait, "export wait cursor");
@@ -1116,6 +1136,176 @@ namespace DshScreenKit
                 Console.WriteLine("PASS adaptive cross, text and brush cursors, live width and selection priority");
             }
             finally { w.CloseSilently(); }
+        }
+
+        private static void TestBrushOverAnnotations()
+        {
+            var w = Editor(Pattern());
+            try
+            {
+                Drag(w, 50, 50, 1100, 680);
+                w.DevActivateTool("rectangle");
+                w.DevToggleShapeFill();
+                Drag(w, 100, 200, 200, 300);
+                w.DevActivateTool("ellipse");
+                Drag(w, 250, 200, 350, 300);
+                w.DevActivateTool("arrow");
+                Drag(w, 400, 250, 500, 250);
+                w.DevActivateTool("line");
+                Drag(w, 550, 250, 650, 250);
+                w.DevActivateTool("mosaic");
+                Drag(w, 700, 200, 800, 300);
+                w.DevActivateTool("blur");
+                Drag(w, 850, 200, 950, 300);
+                w.DevActivateTool("text");
+                w.DevPointerDown(990, 235);
+                Require(w.DevSetTextAndCommit("ABC") && w.AnnotationCount == 7, "create editable marks");
+                string before = w.AnnotationSummary;
+                foreach (var brush in new[] { ScreenshotTool.Pencil, ScreenshotTool.Marker })
+                {
+                    w.DevActivateTool("rectangle");
+                    Drag(w, 150, 250, 150, 250);
+                    Require(w.AnnotationHandleCount == 8, "select rectangle before switching to brush");
+                    w.DevActivateTool(brush.ToString());
+                    Require(w.AnnotationHandleCount == 0, "switching to a brush hides existing handles");
+                    foreach (int x in new[] { 150, 300, 450, 600, 750, 900, 1000 })
+                    {
+                        w.DevPointerMove(x, 250);
+                        Require(w.CursorName == "Brush", "keep brush cursor over mark at " + x);
+                        Drag(w, x, 250, x + 25, 380);
+                        Require(!w.TextEditing && w.ActiveAnnotationKind == "none" && w.ToolName == brush.ToString() &&
+                            w.AnnotationCount == 8 && w.GetAnnotationsCopy()[7].Kind == brush, "draw over mark at " + x);
+                        w.DevUndo();
+                        Require(w.AnnotationSummary == before, "undo only the brush stroke at " + x);
+                    }
+                }
+                w.DevActivateTool("none");
+                Drag(w, 150, 250, 170, 270);
+                Require(w.SelectionPx.X == 70 && w.SelectionPx.Y == 70 && w.AnnotationSummary == before,
+                    "without a drawing tool, dragging over a mark moves only the selection");
+                Console.WriteLine("PASS pencil and marker draw over all editable marks, selection-only mode");
+            }
+            finally { w.CloseSilently(); }
+        }
+
+        private static void TestWideStrokes()
+        {
+            var frame = Pattern();
+            var w = Editor(frame, 100);
+            try
+            {
+                Drag(w, 50, 50, 1100, 680);
+                w.DevPointerMove(300, 250);
+                w.DevActivateTool("pencil");
+                Cursor tip = w.Cursor;
+                Require(w.CurrentWidthPx == 100 && w.CursorName == "Brush" && tip != Cursors.Cross, "initial 100 px tip");
+                w.DevWheel(-1);
+                Require(w.CurrentWidthPx == 99 && w.Cursor != tip, "99 px tip");
+                w.DevPointerDown(300, 250);
+                w.DevPointerMove(500, 250);
+                w.DevWheel(1);
+                w.DevWheel(1);
+                w.DevPointerUp(900, 250);
+                Require(w.CurrentWidthPx == 100 && w.Cursor == tip, "live stroke stops at 100 px");
+                w.DevActivateTool("marker");
+                Drag(w, 300, 450, 900, 450);
+                w.DevActivateTool("eraser");
+                Drag(w, 600, 150, 600, 550);
+                var result = ScreenshotAnnotationRenderer.RenderExport(frame, w.SelectionPx, w.GetAnnotationsCopy());
+                foreach (int y in new[] { 200, 400 })
+                {
+                    Require(Pixel(result, 400, y - 51).G == 200 && Pixel(result, 400, y - 50).G < 200 &&
+                        Pixel(result, 400, y + 49).G < 200 && Pixel(result, 400, y + 50).G == 200,
+                        "exported stroke spans exactly 100 pixels");
+                    Require(Pixel(result, 499, y).G < 200 && Pixel(result, 500, y).G == 200 &&
+                        Pixel(result, 599, y).G == 200 && Pixel(result, 600, y).G < 200, "100 px eraser");
+                }
+                // The source red channel steps from 0 to 255 at x=600.
+                w.DevActivateTool("mosaic");
+                Drag(w, 550, 100, 650, 130);
+                w.DevActivateTool("blur");
+                Drag(w, 500, 600, 700, 630);
+                result = ScreenshotAnnotationRenderer.RenderExport(frame, w.SelectionPx, w.GetAnnotationsCopy());
+                Require(Pixel(result, 500, 60).R == 127 && Pixel(result, 599, 60).R == 127, "100 px mosaic block");
+                Require(Pixel(result, 490, 560).R > 0 && Pixel(result, 610, 560).R < 255, "blur extends past 48 px");
+                Console.WriteLine("PASS 100 px initial and live widths, brush cursor, pencil, marker, eraser and redactions");
+            }
+            finally { w.CloseSilently(); }
+        }
+
+        private static void TestWidthSlider()
+        {
+            var w = Editor(Pattern());
+            var root = (FrameworkElement)w.Content;
+            Func<StrokeWidthSlider> slider = delegate { root.UpdateLayout(); return FindVisual<StrokeWidthSlider>(root); };
+            try
+            {
+                Drag(w, 60, 80, 1000, 550);
+                w.DevActivateTool("pencil");
+                var control = slider();
+                Require(control != null && control.Minimum == 1 && control.Maximum == 100 && control.Value == 6,
+                    "initial width slider");
+                var number = FindVisual<TextBlock>(VisualTreeHelper.GetParent(control));
+                control.Press(control.ActualWidth / 2);
+                Require(control.Value == 51 && number.Text == "51", "click track and show new width");
+                control.DragTo(-20);
+                Require(control.Value == 1 && number.Text == "1", "drag past the left edge");
+                control.DragTo(200);
+                Require(control.Value == 100 && number.Text == "100" && slider() == control, "drag without replacing the slider");
+                control.Release(control.ActualWidth / 2);
+                Require(w.CurrentWidthPx == 51 && w.AnnotationCount == 0, "commit at release position");
+                SaveWidthPreview(root);
+                Drag(w, 150, 200, 450, 200);
+                Require(w.GetAnnotationsCopy()[0].WidthPx == 51, "draw with slider width");
+                slider().RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, -120) { RoutedEvent = UIElement.MouseWheelEvent });
+                Require(w.CurrentWidthPx == 50 && slider().Value == 50, "wheel over slider");
+                w.DevCycleWidth(1);
+                Require(slider().Value == 51, "keyboard step updates slider");
+                foreach (string tool in new[] { "marker", "eraser", "arrow", "line", "ellipse", "rectangle" })
+                {
+                    w.DevActivateTool(tool);
+                    Require(slider().Value == 51, "share width with " + tool);
+                }
+                w.DevToggleShapeFill();
+                Require(!slider().IsEnabled, "filled shapes have no outline width");
+                w.DevActivateTool("text");
+                Require(slider() == null, "text keeps its font controls");
+                w.DevActivateTool("mosaic");
+                Drag(w, 500, 250, 750, 380);
+                Drag(w, 600, 300, 600, 300);
+                control = slider();
+                control.Press(40);
+                control.DragTo(90);
+                control.Release(200);
+                Require(w.GetAnnotationsCopy()[1].WidthPx == 100, "adjust selected mosaic");
+                w.DevUndo();
+                Require(w.GetAnnotationsCopy()[1].WidthPx == 51 && slider().Value == 51, "one undo for the whole drag");
+                w.DevRedo();
+                Require(slider().Value == 100, "redo restores the slider");
+                w.DevToggleVariant();
+                Require(w.ToolName == "Blur" && slider().Value == 100, "blur has the same slider");
+                Console.WriteLine("PASS width slider click, drag, numeric preview, limits, wheel, tools and undo");
+            }
+            finally { w.CloseSilently(); }
+        }
+
+        private static void SaveWidthPreview(FrameworkElement root)
+        {
+            string folder = Environment.GetEnvironmentVariable("DSH_TOOLBAR_PREVIEWS");
+            if (string.IsNullOrEmpty(folder)) return;
+            Directory.CreateDirectory(folder);
+            root.UpdateLayout();
+            var bar = (FrameworkElement)VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(FindVisual<RecordingModeSwitch>(root)));
+            var preview = new DrawingVisual();
+            var size = new Size(bar.ActualWidth + 24, bar.ActualHeight + 24);
+            using (var dc = preview.RenderOpen())
+            {
+                dc.DrawRectangle(Brushes.White, null, new Rect(size));
+                dc.DrawRectangle(new VisualBrush(bar), null, new Rect(12, 12, bar.ActualWidth, bar.ActualHeight));
+            }
+            var bitmap = new RenderTargetBitmap((int)(size.Width * 2), (int)(size.Height * 2), 192, 192, PixelFormats.Pbgra32);
+            bitmap.Render(preview);
+            File.WriteAllBytes(Path.Combine(folder, "stroke-width.png"), ScreenCaptureService.EncodePng(bitmap));
         }
 
         private static void TestOverlay()
@@ -1203,7 +1393,7 @@ namespace DshScreenKit
                         Drag(w, x, y, x + 260, y + 188);
                         root.UpdateLayout();
                         var track = FindVisual<RecordingModeSwitch>(root);
-                        Require(track != null && track.CornerRadius.TopLeft == 8, "switch shape");
+                        Require(track != null && track.CornerRadius == new CornerRadius(5), "switch shape");
                         var pair = (StackPanel)VisualTreeHelper.GetParent(track);
                         var layers = (Grid)track.Child;
                         var top = (Border)layers.Children[1];
@@ -1211,7 +1401,7 @@ namespace DshScreenKit
                         var label = FindVisual<TextBlock>(top);
                         var start = track.TranslatePoint(new Point(), root);
                         Point original = label.TranslatePoint(new Point(), root);
-                        Require(clip.RadiusX == 5 && clip.Rect.Width == 62 && clip.Rect.Height == 27, "rounded slider");
+                        Require(clip.RadiusX == 2 && clip.Rect.Width == 62 && clip.Rect.Height == 27, "rounded slider");
                         track.Press(34);
                         track.DragTo(68);
                         Require(clip.Rect.X == 34 && label.TranslatePoint(new Point(), root) == original, "stationary label while dragging");
@@ -1220,7 +1410,7 @@ namespace DshScreenKit
                         var bar = (Border)pair.Children[1];
                         Point location = bar.TranslatePoint(new Point(), root);
                         Require(w.VideoMode && track.TranslatePoint(new Point(), root) == start, "drag selects video, stable position");
-                        Require(Math.Abs(location.X - start.X - track.ActualWidth - 8) < .5 && bar.CornerRadius.TopRight == 8 &&
+                        Require(Math.Abs(location.X - start.X - track.ActualWidth - 8) < .5 && bar.CornerRadius == track.CornerRadius &&
                             Math.Abs(location.Y - start.Y) < .5, "two rounded panels and transparent gap");
                         Require(start.X >= 0 && start.Y >= 0 && location.X + bar.ActualWidth <= size.Width + 1 &&
                             location.Y + bar.ActualHeight <= size.Height + 1, "panels stay on screen " + corner + " " + scale);
@@ -1231,6 +1421,20 @@ namespace DshScreenKit
                                 "recording action hit size at " + scale);
                         track.Press(22); track.Release(22);
                         Require(!w.VideoMode && track.TranslatePoint(new Point(), root) == start, "click returns to shot");
+                        w.DevActivateTool("rectangle");
+                        root.UpdateLayout();
+                        var tools = (StackPanel)VisualTreeHelper.GetParent(pair);
+                        var style = (Border)tools.Children[1];
+                        Require(style.CornerRadius == track.CornerRadius && ((RectangleGeometry)style.Child.Clip).RadiusX == 4,
+                            "style panel and selected buttons follow main corner radius");
+                        var left = style.TranslatePoint(new Point(), root);
+                        Require(left.X >= 0 && left.X + style.ActualWidth <= size.Width + 1 &&
+                            left.Y >= 0 && left.Y + style.ActualHeight <= size.Height + 1, "slider palette fits " + scale);
+                        var slider = FindVisual<StrokeWidthSlider>(style);
+                        Point onTrack = slider.TranslatePoint(new Point(slider.ActualWidth / 2, 15), root);
+                        // InputHitTest skips the entire offscreen window because IsVisible is false.
+                        Require(slider.IsHitTestVisible && VisualTreeHelper.HitTest(root, onTrack).VisualHit == slider,
+                            "stroke slider accepts clicks at " + scale);
                     }
                     finally { w.CloseSilently(); }
                 }
@@ -1441,6 +1645,9 @@ namespace DshScreenKit
                 Drag(w, 250, 100, 260, 110);
                 Require(!w.CanRedo && w.ActiveAnnotationKind == "Ellipse" && w.GetAnnotationsCopy()[2].X1 == 110,
                     "move the ellipse by its outline and invalidate redo");
+                Drag(w, 410, 310, 430, 320);
+                Require(w.GetAnnotationsCopy()[2].X2 == 430 && w.GetAnnotationsCopy()[2].Y2 == 320,
+                    "resize the ellipse by its corner");
                 Drag(w, 800, 400, 800, 400);
                 Require(w.AnnotationHandleCount == 0 && w.AnnotationCount == 3, "blank click clears handles");
 
@@ -1449,21 +1656,38 @@ namespace DshScreenKit
                 w.DevActivateTool("pencil");
                 Drag(w, 550, 395, 700, 525);
                 Require(w.AnnotationHandleCount == 0, "pen does not auto-select");
+                w.DevActivateTool("rectangle");
                 Drag(w, 250, 420, 275, 465);
-                Require(w.ActiveAnnotationKind == "Arrow" && w.AnnotationHandleCount == 2, "switch from pen to earlier arrow");
+                Require(w.ActiveAnnotationKind == "Arrow" && w.AnnotationHandleCount == 2, "select earlier arrow with rectangle tool");
                 Drag(w, 415, 465, 430, 480);
                 Require(w.GetAnnotationsCopy()[3].X2 == 430 && w.GetAnnotationsCopy()[3].Y1 == 465, "resize arrow endpoint");
                 Drag(w, 625, 460, 645, 470);
-                Require(w.ActiveAnnotationKind == "Pencil" && w.GetAnnotationsCopy()[4].Points[0].X == 570, "move a freehand stroke");
+                Require(w.AnnotationCount == 6 && w.GetAnnotationsCopy()[5].Kind == ScreenshotTool.Arrow &&
+                    w.GetAnnotationsCopy()[4].Points[0].X == 550, "draw a new arrow starting on fixed pencil ink");
                 w.DevUndo();
-                Require(w.GetAnnotationsCopy()[4].Points[0].X == 550, "undo stroke move");
+                Require(w.AnnotationCount == 5, "undo the new arrow");
+                w.DevActivateTool("marker");
+                Drag(w, 250, 400, 250, 520);
+                w.DevActivateTool("ellipse");
+                Drag(w, 250, 465, 270, 475);
+                Require(w.ActiveAnnotationKind == "Arrow" && w.GetAnnotationsCopy()[3].X1 == 175 &&
+                    w.GetAnnotationsCopy()[5].Points[0].X == 250, "move the arrow through fixed marker ink");
+                w.DevUndo();
+                w.DevUndo();
                 w.DevActivateTool("text");
                 w.DevPointerDown(800, 170);
                 Require(w.DevSetTextAndCommit("ABC"), "text created");
                 w.DevActivateTool("line");
                 Drag(w, 840, 300, 960, 350);
                 w.DevPointerDown(809, 185);
-                Require(w.TextEditing && w.DevSetTextAndCommit("XYZ"), "edit earlier text from another tool");
+                Require(w.TextEditing, "edit earlier text from another tool");
+                double center = w.TextCenterX, font = w.TextFontSizePx;
+                int bottom = (int)Math.Round(w.TextCenterY + w.TextBoxHeightPx / 2);
+                Drag(w, (int)center, bottom + 3, (int)center + 20, bottom + 3);
+                Require(w.TextCenterX == center + 20, "move existing text by its border");
+                int right = (int)Math.Round(w.TextCenterX + w.TextBoxWidthPx / 2);
+                Drag(w, right, bottom, right + 20, bottom + 10);
+                Require(w.TextFontSizePx > font && w.DevSetTextAndCommit("XYZ"), "scale existing text by its corner");
                 w.DevUndo();
                 Require(w.GetAnnotationsCopy()[5].Text == "ABC" && w.GetAnnotationsCopy()[6].Kind == ScreenshotTool.Line,
                     "undo text edit without removing a later stroke");

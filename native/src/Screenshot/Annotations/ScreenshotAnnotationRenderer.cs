@@ -112,7 +112,7 @@ namespace DshScreenKit
         {
             int x, y, w, h;
             if (!GetRedactionRect(a, snapshot, out x, out y, out w, out h)) return;
-            int cell = Math.Max(2, Math.Min(64, (int)Math.Round(a.WidthPx)));
+            int cell = ClampInt((int)Math.Round(a.WidthPx), 2, SettingDefaults.MaxScreenshotStrokeWidth);
             byte[] src = CopyBgrBytes(snapshot, x, y, w, h);
             // Blocks do not overlap. Reuse the local copy, leaving the snapshot untouched.
             FilterRows((h + cell - 1) / cell, w * h, delegate(int blockRow)
@@ -150,7 +150,7 @@ namespace DshScreenKit
         {
             int x, y, w, h;
             if (!GetRedactionRect(a, snapshot, out x, out y, out w, out h)) return;
-            int radius = Math.Max(1, Math.Min(48, (int)Math.Round(a.WidthPx)));
+            int radius = ClampInt((int)Math.Round(a.WidthPx), 1, SettingDefaults.MaxScreenshotStrokeWidth);
             int ex0 = Math.Max(0, x - radius), ey0 = Math.Max(0, y - radius);
             int ex1 = Math.Min(snapshot.PixelWidth, x + w + radius), ey1 = Math.Min(snapshot.PixelHeight, y + h + radius);
             int ew = ex1 - ex0, eh = ey1 - ey0;

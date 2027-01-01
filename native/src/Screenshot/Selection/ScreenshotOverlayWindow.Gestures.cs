@@ -28,13 +28,13 @@ namespace DshScreenKit
                 else Cursor = _cursors.Text;
                 return;
             }
-            if (_tool != ScreenshotTool.Eraser)
+            ScreenshotAnnotation active = ActiveAnnotation;
+            if (active != null)
             {
-                int ah = AnnotationHitTest.Handle(ActiveAnnotation, px, py, PxPerDip);
+                int ah = AnnotationHitTest.Handle(active, px, py, PxPerDip);
                 if (ah >= 0)
                 {
-                    ScreenshotAnnotation active = ActiveAnnotation;
-                    if (active != null && (active.Kind == ScreenshotTool.Arrow || active.Kind == ScreenshotTool.Line)) Cursor = Cursors.SizeAll;
+                    if (active.Kind == ScreenshotTool.Arrow || active.Kind == ScreenshotTool.Line) Cursor = Cursors.SizeAll;
                     else Cursor = HandleCursor((ScreenshotHandle)(ah + 1));
                     return;
                 }
@@ -193,9 +193,9 @@ namespace DshScreenKit
                 if (TryBeginTextHandleGesture(cx, cy)) return true;
                 CommitActiveText();
             }
-            // Match hover priority: visible handles, then the topmost painted
+            // Match hover priority: visible handles, then the topmost editable
             // annotation. An unselected corner starts a move, never a resize.
-            if (_tool != ScreenshotTool.Eraser && TryBeginAnnotationHandleGesture(cx, cy)) return true;
+            if (TryBeginAnnotationHandleGesture(cx, cy)) return true;
             if (_hasSelection)
             {
                 ScreenshotHandle h = HitHandle(cx, cy);

@@ -31,11 +31,11 @@
 | 字段 | 范围或取值 | 默认值 |
 | --- | --- | --- |
 | `pinDissolveEnabled`、`pinDissolveFollowSystem` | 布尔值，分别控制粒子效果和是否跟随 Windows 动画设置 | 均为 `true` |
-| `pinDissolveDurationMs` | 单张时长 200–1500 毫秒 | 600 |
+| `pinDissolveDurationMs` | 单张时长 200–1500 毫秒 | 1000 |
 | `pinDissolveSizeTenths` | 5–60，单位为 0.1 个逻辑像素 | 12 |
 | `pinDissolveDensity` | 密度 10–100% | 50 |
 | `pinDissolveDistance` | 20–300 个逻辑像素 | 300 |
-| `pinDissolveWind`、`pinDissolveSwirl`、`pinDissolveFade`、`pinDissolveVariation` | 气流扰动、旋涡强度、淡出速度、大小随机度，均为 0–100% | 80、85、10、60 |
+| `pinDissolveWind`、`pinDissolveSwirl`、`pinDissolveFade`、`pinDissolveVariation` | 气流扰动、旋涡强度、淡出速度、大小随机度，均为 0–100% | 80、85、0、60 |
 | `pinDissolveDirection` | `smart`、`up`、`down`、`left`、`right`、`outward` | `up` |
 | `pinDissolvePattern` | `patches`、`center`、`edges`、`together` | `edges` |
 | `pinDissolveTearScale` | 撕裂尺度 25–300%，相对每张图的自动尺度，绕偏移后的中心缩放 | 300 |

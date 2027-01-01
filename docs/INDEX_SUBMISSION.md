@@ -77,7 +77,7 @@
 | English title | Translate, Screenshot & Record |
 | Repository | [MarcoHoo/dsh-screenkit](https://github.com/MarcoHoo/dsh-screenkit) |
 | 版本 | 取自本次发布标签对应的 `package.json` 中的 `version` |
-| 对应提交 | 使用 `git rev-parse 'v1.4.0^{}'` 获取完整 40 位提交 SHA，后续发布请替换为相应标签 |
+| 对应提交 | 使用 `git rev-parse 'v1.4.1^{}'` 获取完整 40 位提交 SHA，后续发布请替换为相应标签 |
 | License | MIT + NO CLAUDE License (MITNC-1.0) |
 | DSH | `^0.3.0-rc.2 \|\| ^0.4.0-alpha.1` |
 | 平台 | Windows 10/11 x64，.NET Framework 4.8 |

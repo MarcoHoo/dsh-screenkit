@@ -98,16 +98,11 @@ namespace DshScreenKit
                 if (!_videoMode) source.Children.RemoveAt(0); // screenshot separator
             }
             lines.Children.Add(CommandLine(source, source.Children.Count, _videoMode ? 2 : 0));
-            var panel = new Border {
-                CornerRadius = new CornerRadius(8), BorderBrush = BlueBrush, BorderThickness = new Thickness(1),
-                Background = BgBrush, Width = Math.Max(170, Math.Min(426, available)),
-                Margin = new Thickness(RecordingModeSwitch.Gap, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top,
-                Child = lines, Effect = RecordingModeSwitch.Shadow(), SnapsToDevicePixels = true
-            };
-            lines.SizeChanged += delegate
-            {
-                lines.Clip = new RectangleGeometry(new Rect(lines.RenderSize), 7, 7);
-            };
+            var panel = ToolbarPanel(lines);
+            panel.Width = Math.Max(170, Math.Min(426, available));
+            panel.Margin = new Thickness(RecordingModeSwitch.Gap, 0, 0, 0);
+            panel.VerticalAlignment = VerticalAlignment.Top;
+            panel.Effect = RecordingModeSwitch.Shadow();
             _primaryRow.Children.Add(panel);
         }
 

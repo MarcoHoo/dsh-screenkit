@@ -13,7 +13,8 @@ namespace DshScreenKit
     {
         public const double TrackWidth = 130, Gap = 8;
         private const double Half = 62;
-        private readonly RectangleGeometry _clip = new RectangleGeometry(new Rect(0, 0, Half, 27), 5, 5);
+        private const double HighlightRadius = ScreenshotOverlayWindow.ToolbarCornerRadius - 3;
+        private readonly RectangleGeometry _clip = new RectangleGeometry(new Rect(0, 0, Half, 27), HighlightRadius, HighlightRadius);
         private readonly Action<bool> _change;
         private bool _video, _drag;
         private double _down, _start;
@@ -24,7 +25,7 @@ namespace DshScreenKit
             Width = TrackWidth;
             Height = 33;
             Background = BrushFor(0xe3e8ef);
-            CornerRadius = new CornerRadius(8);
+            CornerRadius = new CornerRadius(ScreenshotOverlayWindow.ToolbarCornerRadius);
             Padding = new Thickness(3);
             Cursor = Cursors.Hand;
             SnapsToDevicePixels = true;

@@ -1,5 +1,13 @@
 # 更新日志 / Changelog
 
+## v1.4.1 — 2027-01-01
+
+- Draw with the pencil or marker over any annotation without moving it or opening the text editor. Finished strokes stay fixed. Use the eraser or Undo to correct them.
+- Select any shape, arrow, line, text, mosaic or blur tool to edit those annotations across tools. With no tool selected, dragging adjusts only the capture region.
+- Set stroke width from 1 to 100 px with a compact slider and live readout. The wheel and shortcuts still adjust it one pixel at a time. The brush cursor shows the full stroke width, and both toolbar rows have matching rounded corners.
+- Adjust eraser width, mosaic block size and blur strength with the slider. Dragging the slider for a selected mosaic or blur counts as one undo step.
+- The default particle dissolve for screenshot previews and pinned images now lasts 1,000 ms with fade speed set to 0%.
+
 ## v1.4.0 — 2026-12-29
 
 - 截图标注画完后不再自动显示控制柄。点选早先的图形或笔画即可移动、缩放和删除，点文字可重新编辑。每次修改都可单独撤销或重做。

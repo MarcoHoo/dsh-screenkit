@@ -24,6 +24,8 @@ namespace DshScreenKit
         public static bool Body(ScreenshotAnnotation a, int px, int py, double scale, BitmapSource snapshot = null)
         {
             if (a == null) return false;
+            // Fixed ink lets clicks through. Erased pixels still block hits on older marks.
+            if (!a.IsSelectable && a.Kind != ScreenshotTool.Eraser) return false;
             if (a.Kind == ScreenshotTool.Text) return Text(a, px, py, scale);
             var point = new Point(px, py);
             double tol = 4.0 * scale;
@@ -31,8 +33,8 @@ namespace DshScreenKit
             if (a.Kind == ScreenshotTool.Mosaic || a.Kind == ScreenshotTool.Blur)
                 return Rect.Inflate(AnnotationTransform.Bounds(a), tol, tol).Contains(point);
 
-            // Use the same vector paths as export, including arrowheads and
-            // smoothed pen strokes. Hollow interiors stay available for drawing.
+            // Use the same vector paths as export, including arrowheads.
+            // Hollow interiors stay available for drawing.
             var drawing = a.GetDrawing(snapshot);
             if (a.Kind == ScreenshotTool.Eraser)
             {

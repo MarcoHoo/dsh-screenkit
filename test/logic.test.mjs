@@ -58,7 +58,7 @@ test('target languages and default config stay aligned', () => {
   assert.equal(DEFAULTS.screenshotStrokeWidth, 6)
   assert.equal(SCREENSHOT_STROKE_WIDTH_DEFAULT, 6)
   assert.equal(SCREENSHOT_STROKE_WIDTH_MIN, 1)
-  assert.equal(SCREENSHOT_STROKE_WIDTH_MAX, 24)
+  assert.equal(SCREENSHOT_STROKE_WIDTH_MAX, 100)
   assert.equal(DEFAULTS.screenshotTextFontSize, 30)
   assert.equal(DEFAULTS.screenshotTextFontFamily, 'Microsoft YaHei UI')
   assert.equal(SCREENSHOT_TEXT_FONT_SIZE_DEFAULT, 30)
@@ -135,7 +135,9 @@ test('normalizeConfig fills defaults and rejects bad enum values', () => {
   assert.equal(value.screenshotStrokeWidth, 6)
   assert.equal(normalizeConfig({ ...DEFAULTS, screenshotStrokeWidth: 1 }).screenshotStrokeWidth, 1)
   assert.equal(normalizeConfig({ ...DEFAULTS, screenshotStrokeWidth: 24 }).screenshotStrokeWidth, 24)
-  assert.equal(normalizeConfig({ ...DEFAULTS, screenshotStrokeWidth: 25 }).screenshotStrokeWidth, 6)
+  assert.equal(normalizeConfig({ ...DEFAULTS, screenshotStrokeWidth: 25 }).screenshotStrokeWidth, 25)
+  assert.equal(normalizeConfig({ ...DEFAULTS, screenshotStrokeWidth: 100 }).screenshotStrokeWidth, 100)
+  assert.equal(normalizeConfig({ ...DEFAULTS, screenshotStrokeWidth: 101 }).screenshotStrokeWidth, 6)
   assert.equal(normalizeConfig({ ...DEFAULTS, screenshotStrokeWidth: 6.5 }).screenshotStrokeWidth, 6)
   assert.equal(value.screenshotTextFontSize, 30)
   assert.equal(normalizeConfig({ ...DEFAULTS, screenshotTextFontSize: 6 }).screenshotTextFontSize, 6)
@@ -256,8 +258,8 @@ test('preview and pin dissolve keep valid preferences and default missing or mal
   assert.equal(helperConfig({ pinDissolveFollowSystem: false }).pinDissolveFollowSystem, false)
   assert.equal(helperConfig({ pinDissolveEnabled: false }).pinDissolveEnabled, false)
   for (const [suffix, min, initial, max] of [
-    ['DurationMs', 200, 600, 1500], ['SizeTenths', 5, 12, 60], ['Density', 10, 50, 100],
-    ['Distance', 20, 300, 300], ['Wind', 0, 80, 100], ['Swirl', 0, 85, 100], ['Fade', 0, 10, 100],
+    ['DurationMs', 200, 1000, 1500], ['SizeTenths', 5, 12, 60], ['Density', 10, 50, 100],
+    ['Distance', 20, 300, 300], ['Wind', 0, 80, 100], ['Swirl', 0, 85, 100], ['Fade', 0, 0, 100],
     ['Variation', 0, 60, 100], ['StaggerMs', 0, 0, 200], ['TearScale', 25, 300, 300],
     ['OffsetX', -100, 0, 100], ['OffsetY', -100, 0, 100],
   ]) {

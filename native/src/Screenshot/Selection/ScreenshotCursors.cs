@@ -38,10 +38,18 @@ namespace DshScreenKit
         [DllImport("user32.dll")]
         private static extern bool DestroyCursor(IntPtr cursor);
 
+        internal static int MaskSize(int systemSize, int diameter)
+        {
+            // Leave a transparent pixel around a large brush. Each mask row
+            // occupies whole 16-bit words, independent of the display DPI.
+            int brushSize = ((diameter + 2 + 15) / 16) * 16;
+            return Math.Max(brushSize, Math.Max(32, systemSize));
+        }
+
         private static Cursor Create(int diameter, bool text)
         {
             const int SM_CXCURSOR = 13;
-            int size = Math.Max(32, Native.GetSystemMetrics(SM_CXCURSOR));
+            int size = MaskSize(Native.GetSystemMetrics(SM_CXCURSOR), diameter);
             byte[] andMask, xorMask;
             BuildMasks(size, diameter, text, out andMask, out xorMask);
             CursorHandle handle = CreateCursor(IntPtr.Zero, size / 2, size / 2, size, size, andMask, xorMask);

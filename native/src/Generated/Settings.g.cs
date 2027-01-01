@@ -21,7 +21,7 @@ namespace DshScreenKit
         internal const int MaxScreenshotHotkeyLength = 80;
         internal const bool DefaultScreenshotAutoCopy = true;
         internal const int DefaultScreenshotStrokeWidth = 6;
-        internal const int MinScreenshotStrokeWidth = 1, MaxScreenshotStrokeWidth = 24;
+        internal const int MinScreenshotStrokeWidth = 1, MaxScreenshotStrokeWidth = 100;
         internal const int DefaultScreenshotTextFontSize = 30;
         internal const int MinScreenshotTextFontSize = 6, MaxScreenshotTextFontSize = 300;
         internal const string DefaultScreenshotTextFontFamily = "Microsoft YaHei UI";
@@ -47,7 +47,7 @@ namespace DshScreenKit
         internal const bool DefaultPinPreviewExpandAuto = false;
         internal const bool DefaultPinDissolveEnabled = true;
         internal const bool DefaultPinDissolveFollowSystem = true;
-        internal const int DefaultPinDissolveDurationMs = 600;
+        internal const int DefaultPinDissolveDurationMs = 1000;
         internal const int MinPinDissolveDurationMs = 200, MaxPinDissolveDurationMs = 1500;
         internal const int DefaultPinDissolveSizeTenths = 12;
         internal const int MinPinDissolveSizeTenths = 5, MaxPinDissolveSizeTenths = 60;
@@ -67,7 +67,7 @@ namespace DshScreenKit
         internal const int MinPinDissolveOffsetY = -100, MaxPinDissolveOffsetY = 100;
         internal const int DefaultPinDissolveSwirl = 85;
         internal const int MinPinDissolveSwirl = 0, MaxPinDissolveSwirl = 100;
-        internal const int DefaultPinDissolveFade = 10;
+        internal const int DefaultPinDissolveFade = 0;
         internal const int MinPinDissolveFade = 0, MaxPinDissolveFade = 100;
         internal const int DefaultPinDissolveVariation = 60;
         internal const int MinPinDissolveVariation = 0, MaxPinDissolveVariation = 100;

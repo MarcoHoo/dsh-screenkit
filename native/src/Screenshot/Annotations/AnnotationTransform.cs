@@ -26,7 +26,7 @@ namespace DshScreenKit
 
         public static Point[] Handles(ScreenshotAnnotation a)
         {
-            if (a == null) return new Point[0];
+            if (a == null || !a.IsSelectable) return new Point[0];
             if (a.Kind == ScreenshotTool.Arrow || a.Kind == ScreenshotTool.Line)
                 return new Point[] { new Point(a.X1, a.Y1), new Point(a.X2, a.Y2) };
             Rect b = Bounds(a);
@@ -66,14 +66,13 @@ namespace DshScreenKit
 
         public static void Restore(ScreenshotAnnotation from, ScreenshotAnnotation to)
         {
-            if (from == null || to == null) return;
+            if (from == null || to == null || !to.IsSelectable) return;
             to.X1 = from.X1; to.Y1 = from.Y1; to.X2 = from.X2; to.Y2 = from.Y2;
-            if (from.Kind == ScreenshotTool.Pencil || from.Kind == ScreenshotTool.Marker || from.Kind == ScreenshotTool.Eraser)
-                to.Points = new List<Point>(from.Points);
         }
 
         public static void Resize(ScreenshotAnnotation a, ScreenshotAnnotation st, int handle, double dx, double dy, int sw, int sh)
         {
+            if (!a.IsSelectable) return;
             if (a.Kind == ScreenshotTool.Arrow || a.Kind == ScreenshotTool.Line)
             {
                 if (handle == 0)
@@ -107,37 +106,18 @@ namespace DshScreenKit
                 {
                     a.X1 = l; a.Y1 = t; a.X2 = r; a.Y2 = bm;
                 }
-                else if (a.Kind == ScreenshotTool.Pencil || a.Kind == ScreenshotTool.Marker || a.Kind == ScreenshotTool.Eraser)
-                {
-                    List<Point> pts = new List<Point>(st.Points.Count);
-                    for (int i = 0; i < st.Points.Count; i++)
-                    {
-                        double nx = b.Width > 0.01 ? l + (st.Points[i].X - b.Left) * (r - l) / b.Width : (l + r) / 2.0;
-                        double ny = b.Height > 0.01 ? t + (st.Points[i].Y - b.Top) * (bm - t) / b.Height : (t + bm) / 2.0;
-                        pts.Add(new Point(nx, ny));
-                    }
-                    a.Points = pts;
-                }
             }
         }
 
         public static void Move(ScreenshotAnnotation a, ScreenshotAnnotation st, double dx, double dy, int sw, int sh)
         {
+            if (!a.IsSelectable) return;
             Rect b = Bounds(st);
             double minDx = -b.Left, maxDx = sw - b.Right; if (minDx > maxDx) { minDx = 0; maxDx = 0; }
             double minDy = -b.Top, maxDy = sh - b.Bottom; if (minDy > maxDy) { minDy = 0; maxDy = 0; }
             double tx = Math.Max(minDx, Math.Min(dx, maxDx));
             double ty = Math.Max(minDy, Math.Min(dy, maxDy));
-            if (a.Kind == ScreenshotTool.Pencil || a.Kind == ScreenshotTool.Marker || a.Kind == ScreenshotTool.Eraser)
-            {
-                List<Point> pts = new List<Point>(st.Points.Count);
-                for (int i = 0; i < st.Points.Count; i++) pts.Add(new Point(st.Points[i].X + tx, st.Points[i].Y + ty));
-                a.Points = pts;
-            }
-            else
-            {
-                a.X1 = st.X1 + tx; a.Y1 = st.Y1 + ty; a.X2 = st.X2 + tx; a.Y2 = st.Y2 + ty;
-            }
+            a.X1 = st.X1 + tx; a.Y1 = st.Y1 + ty; a.X2 = st.X2 + tx; a.Y2 = st.Y2 + ty;
         }
     }
 }

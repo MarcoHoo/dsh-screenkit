@@ -63,8 +63,9 @@ namespace DshScreenKit
 
         private static void VerifyCursors()
         {
-            foreach (int size in new[] { 32, 40, 48, 64, 96 })
+            foreach (int systemSize in new[] { 32, 40, 48, 64, 96, 128 })
             {
+                int size = ScreenshotCursors.MaskSize(systemSize, 0);
                 int c = size / 2;
                 byte[] andMask, xorMask;
                 foreach (bool text in new[] { false, true })
@@ -86,6 +87,9 @@ namespace DshScreenKit
                 }
                 for (int d = 1; d <= SettingDefaults.MaxScreenshotStrokeWidth; d++)
                 {
+                    size = ScreenshotCursors.MaskSize(systemSize, d);
+                    Check(size >= d + 2 && size >= systemSize, "room for the full brush ring " + d);
+                    c = size / 2;
                     ScreenshotCursors.BuildMasks(size, d, false, out andMask, out xorMask);
                     int lo = c - d / 2, hi = lo + d - 1;
                     Check(Composite(andMask, xorMask, size, lo, c, 0) == 255 &&
@@ -116,10 +120,18 @@ namespace DshScreenKit
             var arrow = AnnotationStroke.Start(ScreenshotTool.Arrow, Colors.Blue, 12, false, 10, 40);
             AnnotationStroke.Finish(arrow, 210, 40, false);
             Check(AnnotationHitTest.Body(arrow, 160, 60, 1), "arrowhead beyond the shaft");
-            var marker = AnnotationStroke.Start(ScreenshotTool.Marker, Colors.Red, 12, false, 10, 10);
-            AnnotationStroke.Finish(marker, 210, 210, false);
-            Check(AnnotationHitTest.Body(marker, 105, 100, 1.5) && !AnnotationHitTest.Body(marker, 40, 170, 1.5),
-                "marker path, not its bounding box");
+            foreach (var tool in new[] { ScreenshotTool.Pencil, ScreenshotTool.Marker })
+            {
+                var stroke = AnnotationStroke.Start(tool, Colors.Red, 12, false, 10, 10);
+                Check(AnnotationStroke.Finish(stroke, 210, 210, false), "commit " + tool);
+                Check(!AnnotationHitTest.Body(stroke, 110, 110, 1.5) &&
+                    AnnotationHitTest.Handle(stroke, 10, 10, 1.5) == -1, "no selection or handles for " + tool);
+                var original = AnnotationTransform.Clone(stroke);
+                AnnotationTransform.Move(stroke, original, 50, 30, 500, 500);
+                Check(AnnotationTransform.SameState(stroke, original), "cannot move " + tool);
+                AnnotationTransform.Resize(stroke, original, 4, 80, 70, 500, 500);
+                Check(AnnotationTransform.SameState(stroke, original), "cannot resize " + tool);
+            }
             var copy = AnnotationTransform.Clone(rect);
             AnnotationTransform.Move(rect, copy, -300, -250, 500, 500);
             Check(rect.X1 == 0 && rect.Y1 == 0, "keep annotation in bounds");

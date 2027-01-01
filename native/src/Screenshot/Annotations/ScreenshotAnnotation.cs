@@ -35,12 +35,20 @@ namespace DshScreenKit
             get { return _kind; }
             set { if (_kind != value) InvalidateDrawing(); _kind = value; }
         }
+        // Any editable tool can pick up a mark made with any other editable tool.
+        public static bool IsEditableTool(ScreenshotTool tool)
+        {
+            return tool == ScreenshotTool.Rectangle || tool == ScreenshotTool.Ellipse ||
+                tool == ScreenshotTool.Arrow || tool == ScreenshotTool.Line || tool == ScreenshotTool.Text ||
+                tool == ScreenshotTool.Mosaic || tool == ScreenshotTool.Blur;
+        }
+        public bool IsSelectable { get { return IsEditableTool(Kind); } }
         public double X1 { get { return _x1; } set { SetValue(ref _x1, value); } }
         public double Y1 { get { return _y1; } set { SetValue(ref _y1, value); } }
         public double X2 { get { return _x2; } set { SetValue(ref _x2, value); } }
         public double Y2 { get { return _y2; } set { SetValue(ref _y2, value); } }
         public double WidthPx { get { return _widthPx; } set { SetValue(ref _widthPx, value); } }
-        // Add points only to uncached freehand previews. Edits replace the list.
+        // Add points only to uncached freehand previews. Committed strokes stay fixed.
         public List<Point> Points
         {
             get { return _points; }

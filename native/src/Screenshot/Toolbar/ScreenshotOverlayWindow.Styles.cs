@@ -55,65 +55,81 @@ namespace DshScreenKit
             return b;
         }
 
-        private Border BuildStrengthChoice(string label)
+        private StackPanel BuildWidthSlider(bool enabled = true, Ellipse dot = null)
         {
-            Border strength = MakeTextStyleChoice(label + " " + _strokeWidth + " px", false,
+            string label = WidthLabel();
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent,
+                IsEnabled = enabled, Opacity = enabled ? 1 : .45, Cursor = enabled ? Cursors.Hand : Cursors.Arrow,
+                ToolTip = label + " (" + MinWidthPx + "–" + MaxWidthPx + " px)" };
+            var slider = new StrokeWidthSlider(label, _strokeWidth, BlueBrush, SetStrokeWidth);
+            var number = Ui.Text("", 13, FontWeights.Medium, IconBrush);
+            number.Width = 31;
+            number.TextAlignment = TextAlignment.Center;
+            number.VerticalAlignment = VerticalAlignment.Center;
+            number.Margin = new Thickness(0, 0, 4, 0);
+            Action update = delegate
+            {
+                number.Text = slider.Value.ToString("0");
+                if (dot == null) return;
+                double size = 3.0 + (slider.Value - MinWidthPx) * (8.0 / (MaxWidthPx - MinWidthPx));
+                dot.Width = dot.Height = size;
+                Canvas.SetLeft(dot, (33 - size) / 2.0);
+                Canvas.SetTop(dot, (31 - size) / 2.0);
+            };
+            update();
+            slider.ValueChanged += delegate { update(); };
+            row.Children.Add(slider);
+            row.Children.Add(number);
+            row.MouseWheel += delegate(object s, MouseWheelEventArgs e)
+            {
+                e.Handled = true;
+                if (!slider.IsMouseCaptured) CycleWidth(e.Delta > 0 ? 1 : -1);
+            };
+            return row;
+        }
+
+        private void AddStrengthControl(StackPanel row)
+        {
+            string label = WidthLabel();
+            Border strength = MakeTextStyleChoice(label, false,
                 label + " " + _strokeWidth + " px (1–" + MaxWidthPx + " px) · " + UiText.T("clickAdjust"),
                 delegate { CycleWidth(1); });
             strength.MouseWheel += delegate(object s, MouseWheelEventArgs e) { e.Handled = true; CycleWidth(e.Delta > 0 ? 1 : -1); };
-            return strength;
+            row.Children.Add(strength);
+            row.Children.Add(BuildWidthSlider());
         }
 
-        private Border BuildRedactionStylePanel()
+        private void AddRedactionControls(StackPanel row)
         {
-            Border panel = new Border();
-            panel.Background = BgBrush; panel.BorderBrush = BlueBrush; panel.BorderThickness = new Thickness(1);
-            panel.Height = 33; panel.Margin = new Thickness(0, 4, 0, 0);
-            panel.HorizontalAlignment = HorizontalAlignment.Left; panel.SnapsToDevicePixels = true;
-            StackPanel row = new StackPanel(); row.Orientation = Orientation.Horizontal; row.VerticalAlignment = VerticalAlignment.Center;
             row.Children.Add(MakeTextStyleChoice(UiText.T("mosaic"), _tool == ScreenshotTool.Mosaic, UiText.Shortcut("mosaic", "Tab"), delegate { SetTool(ScreenshotTool.Mosaic); }));
             row.Children.Add(MakeTextStyleChoice(UiText.T("blur"), _tool == ScreenshotTool.Blur, UiText.Shortcut("blur", "Tab"), delegate { SetTool(ScreenshotTool.Blur); }));
             row.Children.Add(MakeSep());
-            row.Children.Add(BuildStrengthChoice(_tool == ScreenshotTool.Blur ? UiText.T("blurStrength") : UiText.T("grain")));
-            panel.Child = row;
-            return panel;
+            AddStrengthControl(row);
         }
 
-        private Border BuildEraserStylePanel()
+        private void AddEraserControls(StackPanel row)
         {
-            Border panel = new Border();
-            panel.Background = BgBrush; panel.BorderBrush = BlueBrush; panel.BorderThickness = new Thickness(1);
-            panel.Height = 33; panel.Margin = new Thickness(0, 4, 0, 0);
-            panel.HorizontalAlignment = HorizontalAlignment.Left; panel.SnapsToDevicePixels = true;
-            StackPanel row = new StackPanel(); row.Orientation = Orientation.Horizontal; row.VerticalAlignment = VerticalAlignment.Center;
-            row.Children.Add(BuildStrengthChoice(UiText.T("eraserSize")));
+            AddStrengthControl(row);
             row.Children.Add(MakeSep());
             TextBlock hint = Ui.Text(UiText.T("eraseHint"), 12, FontWeights.Medium, IconBrush);
             hint.FlowDirection = UiText.Direction;
             hint.VerticalAlignment = VerticalAlignment.Center;
             hint.Margin = new Thickness(4, 0, 10, 0);
             row.Children.Add(hint);
-            panel.Child = row;
-            return panel;
         }
 
         private Border BuildStylePanel()
         {
             if (_tool == ScreenshotTool.Text) return BuildTextStylePanel();
-            if (_tool == ScreenshotTool.Mosaic || _tool == ScreenshotTool.Blur) return BuildRedactionStylePanel();
-            if (_tool == ScreenshotTool.Eraser) return BuildEraserStylePanel();
-            Border panel = new Border();
-            panel.Background = BgBrush;
-            panel.BorderBrush = BlueBrush;
-            panel.BorderThickness = new Thickness(1);
-            panel.Height = 33;
-            panel.Margin = new Thickness(0, 4, 0, 0);
-            panel.HorizontalAlignment = HorizontalAlignment.Left;
-            panel.SnapsToDevicePixels = true;
-            StackPanel row = new StackPanel();
-            row.Orientation = Orientation.Horizontal;
-            row.VerticalAlignment = VerticalAlignment.Center;
+            var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            if (_tool == ScreenshotTool.Mosaic || _tool == ScreenshotTool.Blur) AddRedactionControls(row);
+            else if (_tool == ScreenshotTool.Eraser) AddEraserControls(row);
+            else AddDrawingControls(row);
+            return StylePanel(new Viewbox { Child = row, StretchDirection = StretchDirection.DownOnly });
+        }
 
+        private void AddDrawingControls(StackPanel row)
+        {
             // In Snipaste the stroke-width tile and the solid-fill tile are mutually exclusive:
             // when a shape is filled, the thickness tile is NOT selected (white with a dark dot);
             // clicking it returns to outline mode. Other tools always keep thickness selected.
@@ -126,11 +142,7 @@ namespace DshScreenKit
                 ? (UiText.T("stroke") + " " + _strokeWidth + " px (1–" + MaxWidthPx + " px) · " + UiText.T("clickAdjust") + " / 1·2 / [·]")
                 : (UiText.T("stroke"));
             Canvas dotCanvas = new Canvas();
-            double dot = 3.0 + (_strokeWidth - MinWidthPx) * (8.0 / (MaxWidthPx - MinWidthPx));
-            Ellipse dotEl = new Ellipse();
-            dotEl.Width = dot; dotEl.Height = dot; dotEl.Fill = thicknessActive ? WhiteBrush : IconBrush;
-            Canvas.SetLeft(dotEl, (33 - dot) / 2.0);
-            Canvas.SetTop(dotEl, (31 - dot) / 2.0);
+            Ellipse dotEl = new Ellipse { Fill = thicknessActive ? WhiteBrush : IconBrush };
             dotCanvas.Children.Add(dotEl);
             thick.Child = dotCanvas;
             thick.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
@@ -152,6 +164,7 @@ namespace DshScreenKit
                 CycleWidth(e.Delta > 0 ? 1 : -1);
             };
             row.Children.Add(thick);
+            row.Children.Add(BuildWidthSlider(thicknessActive, dotEl));
 
             if (_tool == ScreenshotTool.Rectangle || _tool == ScreenshotTool.Ellipse)
             {
@@ -202,8 +215,6 @@ namespace DshScreenKit
                 grid.Children.Add(sb);
             }
             row.Children.Add(grid);
-            panel.Child = row;
-            return panel;
         }
 
         private static bool SameColor(Color a, Color b) { return a.R == b.R && a.G == b.G && a.B == b.B; }
@@ -309,8 +320,12 @@ namespace DshScreenKit
 
         private void CycleWidth(int delta)
         {
+            SetStrokeWidth(_strokeWidth + delta * WidthStepPx);
+        }
+
+        private void SetStrokeWidth(int next)
+        {
             if (_drag.Kind == Gesture.AnnotateMove || _drag.Kind == Gesture.AnnotateResize) return;
-            int next = _strokeWidth + delta * WidthStepPx;
             if (next > MaxWidthPx) next = MaxWidthPx;
             if (next < MinWidthPx) next = MinWidthPx;
             if (next == _strokeWidth)

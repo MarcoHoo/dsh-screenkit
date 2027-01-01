@@ -65,9 +65,14 @@ namespace DshScreenKit
         // ------------------------------------------------------------------
         // Selection is independent of paint order.
         // ------------------------------------------------------------------
+        private bool CanEditAnnotations
+        {
+            get { return _hasSelection && !_videoMode && !_textEditing && _preview == null && ScreenshotAnnotation.IsEditableTool(_tool); }
+        }
+
         private ScreenshotAnnotation ActiveAnnotation
         {
-            get { return _videoMode || _textEditing || _preview != null ? null : _selectedAnnotation; }
+            get { return CanEditAnnotations ? _selectedAnnotation : null; }
         }
 
         private void DeselectAnnotation()
@@ -96,13 +101,13 @@ namespace DshScreenKit
 
         private ScreenshotAnnotation HitAnnotation(int px, int py)
         {
-            if (!_hasSelection || _videoMode || _tool == ScreenshotTool.Eraser) return null;
+            if (!CanEditAnnotations) return null;
             double scale = PxPerDip;
             for (int i = _annotations.Count - 1; i >= 0; i--)
             {
                 ScreenshotAnnotation a = _annotations[i];
                 if (AnnotationHitTest.Body(a, px, py, scale, _snapshot))
-                    return a.Kind == ScreenshotTool.Eraser ? null : a;
+                    return a.IsSelectable ? a : null;
             }
             return null;
         }

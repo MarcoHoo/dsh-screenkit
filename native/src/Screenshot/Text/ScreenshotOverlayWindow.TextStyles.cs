@@ -114,10 +114,6 @@ namespace DshScreenKit
         private Border BuildTextStylePanel()
         {
             _textStyleBuilding = true;
-            Border panel = new Border();
-            panel.Background = BgBrush; panel.BorderBrush = BlueBrush; panel.BorderThickness = new Thickness(1);
-            panel.Height = 33; panel.Margin = new Thickness(0, 4, 0, 0);
-            panel.HorizontalAlignment = HorizontalAlignment.Left; panel.SnapsToDevicePixels = true;
             StackPanel row = new StackPanel(); row.Orientation = Orientation.Horizontal; row.VerticalAlignment = VerticalAlignment.Center;
             row.Children.Add(MakeTextToggleButton("B", _textBold, UiText.Shortcut("bold", "Ctrl+B"), delegate { ToggleTextBold(); }, true, false, "Segoe UI"));
             row.Children.Add(MakeTextToggleButton("I", _textItalic, UiText.Shortcut("italic", "Ctrl+I"), delegate { ToggleTextItalic(); }, false, true, "Georgia"));
@@ -211,9 +207,8 @@ namespace DshScreenKit
                 grid.Children.Add(sb);
             }
             row.Children.Add(grid);
-            panel.Child = row;
             _textStyleBuilding = false;
-            return panel;
+            return StylePanel(row);
         }
 
         private static string FormatFontSize(double px)

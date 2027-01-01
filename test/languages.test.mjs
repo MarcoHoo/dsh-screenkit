@@ -535,6 +535,10 @@ test('preview dissolve presets save together, sliders commit once and the editor
       assert.equal(editor().sliders[field].props.disabled, name === 'burst')
     }
     assert.equal(settings.pinDissolvePattern, name === 'defaults' ? 'edges' : name === 'burst' ? 'together' : 'patches')
+    if (name === 'defaults') {
+      assert.equal(settings.pinDissolveDurationMs, 1000)
+      assert.equal(settings.pinDissolveFade, 0)
+    }
     if (name === 'natural') assert.equal(settings.pinDissolveDurationMs, 650)
     assert.equal('pinDissolveEnabled' in settings || 'pinDissolveFollowSystem' in settings, false)
     for (const [key, n] of Object.entries(settings)) assert.equal(helperConfig(value)[key], n)
